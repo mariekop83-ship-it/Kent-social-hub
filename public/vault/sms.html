@@ -1,0 +1,112 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SMS Numbers — Kent Social Hub</title><link rel="icon" href="/favicon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"><link rel="stylesheet" href="/vault/vault.css"><style>
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid rgba(128,128,128,.35);border-top-color:#2DC8FF;border-radius:50%;animation:spin .8s linear infinite;vertical-align:-3px;margin-right:8px}
+.cdbox{display:flex;justify-content:space-between;align-items:center;background:#0F2A5E;color:#5FB4FF;border-radius:10px;padding:12px 16px;margin:12px 0;font-size:19px}
+.cdbox b{font-size:30px;font-variant-numeric:tabular-nums;letter-spacing:1px}
+.cdbox.low{background:#3A0F1B;color:#FF8A98}
+</style></head><body><main id="app"><img class="bannerimg" decoding="async" fetchpriority="high" src="/img/kent-banner-1200.jpg" alt="Kent Social Hub — Get your numbers &amp; logs. Fast, safe and affordable!" width="1200" height="675"><h1>Buy SMS Number</h1>
+<div class="card warnbox"><h2>Important Notice <span style="color:#5FB4FF;font-size:18px">▾</span></h2><ol>
+<li>For WhatsApp verification, please delete any modified or unofficial WhatsApp versions and install the official WhatsApp app only.</li>
+<li>After setup, enable Two-Factor Authentication (2FA) on your WhatsApp account for better security.</li>
+<li>Save contacts before sending messages to ensure proper delivery and easier communication.</li>
+<li>If using Telegram, delete old versions and install the latest official app before use.</li>
+<li>Turn on your VPN and select the same country location as the number or service you purchased before using Telegram.</li>
+<li>Always keep your apps updated to avoid verification or login issues.</li>
+<li>Failure to follow these steps may cause verification delays or account restrictions.</li></ol>
+<p style="font-size:20px">Please keep in mind that these are all <b>temporary phone numbers</b>.</p><hr style="border:0;border-top:1px solid #1D3366;margin:22px 0">
+<h2>Purchase Number</h2><div id="bm" class="msg"></div>
+<label>1. Select Country</label><input id="cq" placeholder="Search country (e.g. United States)" style="margin-bottom:10px"><select id="country"><option value="">Loading countries…</option></select>
+<label>2. Select Service</label><input id="sq" placeholder="Search service (e.g. WhatsApp)" style="margin-bottom:10px"><select id="service" disabled><option value="">Select a country first</option></select>
+<label>3. Choose Pool</label><div id="pools" class="muted" style="font-size:18px;margin-bottom:6px">Choose a country and a service first.</div>
+<div id="sum" class="card" style="display:none;margin:14px 0 0"></div>
+<br><button class="btn block" id="buy" disabled>🛒&nbsp; Confirm &amp; Buy Number</button></div>
+<div id="active"></div>
+<div class="card"><h2>Orders</h2><div id="ords"></div></div></main><script src="/vault/vault.js"></script><script>(async()=>{const user=await initShell('SMS Numbers',{title:'SMS Numbers'});if(!user)return;let svcs=[],ctys=[],pool=null,seq=0;
+const optList=(list,ph)=>`<option value="">${ph}</option>`+list.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
+function drawCty(){const q=$('#cq').value.trim().toLowerCase(),keep=$('#country').value;const v=ctys.filter(c=>!q||c.name.toLowerCase().includes(q));
+ $('#country').innerHTML=v.length?optList(v,'Select country'):'<option value="">No country found</option>';if(keep&&v.some(c=>c.id===keep))$('#country').value=keep}
+function drawSvc(){const q=$('#sq').value.trim().toLowerCase(),keep=$('#service').value;const v=svcs.filter(s=>!q||s.name.toLowerCase().includes(q));
+ $('#service').disabled=!$('#country').value;
+ $('#service').innerHTML=!$('#country').value?'<option value="">Select a country first</option>':(v.length?optList(v,'Select service'):'<option value="">No service found</option>');
+ if(keep&&v.some(s=>s.id===keep))$('#service').value=keep}
+// Fast start: show the last saved lists instantly, then refresh both lists at the same time.
+const LS=(k)=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
+const SV=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const c0=LS('lvt_ctys'),s0=LS('lvt_svcs');
+if(c0&&c0.length){ctys=c0;$('#country').innerHTML=optList(ctys,'Select country')}
+if(s0&&s0.length){svcs=s0;drawSvc()}
+await Promise.all([
+ api('/api/vault/numbers/countries').then(v=>{ctys=v;SV('lvt_ctys',v);const keep=$('#country').value;drawCty();if(keep&&ctys.some(c=>c.id===keep))$('#country').value=keep}).catch(()=>{if(!ctys.length)$('#country').innerHTML='<option value="">Numbers unavailable right now</option>'}),
+ api('/api/vault/numbers/services').then(v=>{svcs=v;SV('lvt_svcs',v);drawSvc()}).catch(()=>{})
+]);
+function resetPool(msg){pool=null;$('#buy').disabled=true;$('#sum').style.display='none';$('#pools').className='muted';$('#pools').innerHTML=msg}
+function pickPool(p){pool=p;
+ document.querySelectorAll('#pools .pool').forEach(el=>{const on=el.dataset.id===p.id;el.style.borderColor=on?'#16B887':'#3A5BB5';el.style.background=on?'#0B3327':'transparent';el.style.color=on?'#7BE8C0':'inherit'});
+ const cn=$('#country').selectedOptions[0].textContent,sn=$('#service').selectedOptions[0].textContent;
+ $('#sum').style.display='block';
+ $('#sum').innerHTML=`<h2 style="margin-top:0">Order summary</h2><p style="font-size:20px;margin:6px 0">Country: <b>${esc(cn)}</b></p><p style="font-size:20px;margin:6px 0">Service: <b>${esc(sn)}</b></p><p style="font-size:20px;margin:6px 0">Pool: <b>${esc(p.name)}</b></p><p style="font-size:22px;margin:10px 0 0">Price: <b>${naira(p.price)}</b></p>`;
+ $('#buy').disabled=false}
+async function loadPools(){const s=$('#service').value,c=$('#country').value;
+ if(!c){resetPool('Choose a country and a service first.');return}
+ if(!s){resetPool('Now choose a service.');return}
+ const my=++seq;resetPool('Loading available pools…');
+ try{const list=await api('/api/vault/numbers/pools?service='+encodeURIComponent(s)+'&country='+encodeURIComponent(c));if(my!==seq)return;
+  if(!list.length){resetPool('No number is available for this service in this country right now. Try another country or service.');return}
+  $('#pools').className='';
+  $('#pools').innerHTML=list.map(p=>`<button type="button" class="btn white pool" data-id="${esc(p.id)}" style="display:flex;justify-content:space-between;align-items:center;width:100%;margin:0 0 8px;border:2px solid #3A5BB5;text-align:left"><span>${esc(p.name)}${p.rate?' <small style="opacity:.7">· '+esc(p.rate)+'</small>':''}${p.stock!=null?' <small style="opacity:.7">· '+esc(String(p.stock))+' available</small>':''}</span><b>${naira(p.price)}</b></button>`).join('');
+  document.querySelectorAll('#pools .pool').forEach((el,i)=>el.onclick=()=>pickPool(list[i]));
+  if(list.length===1)pickPool(list[0])}
+ catch(e){if(my!==seq)return;resetPool(esc(e.message))}}
+$('#cq').oninput=drawCty;$('#sq').oninput=()=>{drawSvc();loadPools()};
+$('#country').onchange=()=>{drawSvc();loadPools()};$('#service').onchange=loadPools;
+$('#buy').onclick=async()=>{const m=$('#bm');m.className='msg';
+ if(!pool)return;if(!await askConfirm('The amount will be deducted from your wallet balance.',{title:'Confirm purchase',okText:'Pay '+naira(pool.price),rows:[['Number',pool.name||'SMS number'],['Price',naira(pool.price)]]}))return;
+ const b=$('#buy');b.disabled=true;b.innerHTML='<span class="spin"></span>Getting your number…';
+ try{const d=await api('/api/vault/numbers/buy','POST',{country:$('#country').value,service:$('#service').value,pool:pool.id,expectedPrice:pool.price});
+  if(d.pending){m.textContent=d.message;m.className='msg err';return}
+  setOrder(d);drawActive();m.textContent='Number purchased: '+d.phoneNumber;m.className='msg ok';
+  try{$('#active').scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}
+  loadOrders2();loadPools()}
+ catch(e){if(!e.shown)notify(e.message,'err')}
+ finally{b.innerHTML='🛒&nbsp; Confirm &amp; Buy Number';b.disabled=!pool}};
+
+/* ── Active numbers: shown instantly, with a live countdown ── */
+const cards={};let lastSig='';
+const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
+function setOrder(o){const left=(o.expiresAt&&o.serverTime)?(new Date(o.expiresAt)-new Date(o.serverTime)):0;
+ const old=cards[o.id]||{};cards[o.id]=Object.assign({},old,o,{endAt:performance.now()+left,busy:old.busy})}
+function drawActive(){const list=Object.values(cards).filter(c=>c.phoneNumber);
+ const sig=JSON.stringify(list.map(c=>[c.id,c.status,c.code,!!c.busy]));if(sig===lastSig)return;lastSig=sig;
+ $('#active').innerHTML=list.map(c=>{const pend=c.status==='pending';
+  let line;
+  if(c.code)line='<p style="font-size:22px"><b>Code: '+esc(c.code)+'</b></p>';
+  else if(pend)line='<p style="font-size:22px"><b>Waiting for SMS…</b></p><div class="cdbox" id="cdb-'+esc(c.id)+'"><span>Time left</span><b data-cd="'+esc(c.id)+'">'+mmss(c.endAt-performance.now())+'</b></div>';
+  else if(c.status==='expired')line='<p style="font-size:20px"><span class="pill expired">Expired</span> No SMS arrived in time. Your money was refunded.</p>';
+  else if(c.status==='cancelled')line='<p style="font-size:20px"><span class="pill cancelled">Cancelled</span> Your money was refunded.</p>';
+  else line='<p style="font-size:20px"><span class="pill '+esc(c.status)+'">'+esc(c.status)+'</span></p>';
+  const btn=(pend&&!c.code)?'<button class="btn white" style="border:1px solid #3A5BB5" data-cx="'+esc(c.id)+'"'+(c.busy?' disabled':'')+'>'+(c.busy?'<span class="spin"></span>Cancelling…':'Cancel &amp; refund')+'</button>':'';
+  return '<div class="card"><h2>Your number</h2><div class="copy"><input readonly value="'+esc(c.phoneNumber)+'"><button class="btn" data-copy="'+esc(c.phoneNumber)+'">Copy</button></div><p style="font-size:20px">'+esc(c.service||'')+' · '+esc(c.country||'')+'</p>'+line+btn+'</div>'}).join('')}
+$('#active').onclick=e=>{const cx=e.target.closest('[data-cx]'),cp=e.target.closest('[data-copy]');
+ if(cx)cancelOrder(cx.dataset.cx);
+ if(cp){try{navigator.clipboard.writeText(cp.dataset.copy);notify('Number copied','ok',{ms:1800})}catch(x){}}};
+async function cancelOrder(id){const c=cards[id];if(!c||c.busy)return;
+ if(!await askConfirm('This number will be cancelled and the amount returned to your wallet.',{title:'Cancel & refund?',okText:'Yes, cancel & refund',cancelText:'Keep number',danger:true,rows:[['Number',c.phoneNumber],['Refund',naira(c.sellPrice)]]}))return;
+ c.busy=true;drawActive();
+ try{await api('/api/vault/numbers/cancel/'+id,'POST');c.busy=false;c.status='cancelled';drawActive();
+  notify('Number cancelled. '+naira(c.sellPrice)+' has been refunded to your wallet.','ok');
+  setTimeout(()=>location.reload(),1200)}
+ catch(e){c.busy=false;notify(e.message,'err');await refreshOne(id)}}
+async function refreshOne(id){try{const o=await api('/api/vault/numbers/status/'+id);const was=(cards[id]||{}).status;setOrder(o);drawActive();if(was!==o.status)loadOrders2()}catch(e){}}
+/* every second: update the countdown; at zero ask the server to expire + refund */
+setInterval(()=>{Object.values(cards).forEach(c=>{if(c.status!=='pending'||c.code)return;
+ const left=c.endAt-performance.now();const el=document.querySelector('[data-cd="'+c.id+'"]');
+ if(el){el.textContent=mmss(left);const box=el.parentElement;if(box)box.classList.toggle('low',left<=120000)}
+ if(left<=0&&!c.expiring){c.expiring=true;refreshOne(c.id).finally(()=>setTimeout(()=>{c.expiring=false},4000))}})},1000);
+/* every 5 seconds: check each waiting number for its SMS */
+setInterval(()=>{Object.values(cards).forEach(c=>{if(c.status==='pending'&&!c.busy&&!c.expiring)refreshOne(c.id)})},5000);
+/* on page load: bring back any number that is still waiting, instantly, then refresh it */
+(async()=>{try{const o=await api('/api/vault/numbers/my-orders');
+ o.filter(x=>x.status==='pending'&&x.phoneNumber).forEach(setOrder);drawActive();
+ Object.keys(cards).forEach(refreshOne)}catch(e){}})();
+async function loadOrders2(){try{const o=await api('/api/vault/numbers/my-orders');$('#ords').innerHTML=o.length?`<div class="scroll"><table><thead><tr><th>Number</th><th>Country</th><th>Status</th><th>Code</th></tr></thead><tbody>${o.slice(0,20).map(x=>`<tr><td>${esc(x.phoneNumber)}</td><td>${esc(x.country)}</td><td><span class="pill ${esc(x.status)}">${esc(x.status)}</span></td><td>${esc(x.code||'—')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No orders yet</div>'}catch(e){$('#ords').innerHTML='<div class="empty">No orders yet</div>'}}
+loadOrders2();})();</script></body></html>

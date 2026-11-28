@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Products — Kent Social Hub</title><link rel="icon" href="/favicon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"><link rel="stylesheet" href="/vault/vault.css"><style>.sk{display:flex;gap:14px;align-items:center}.skp{width:64px;height:64px;border-radius:12px;background:#15295C;flex:none}.skl{height:14px;border-radius:7px;background:#15295C;margin:8px 0}.sk .skp,.sk .skl{animation:skp 1.1s ease-in-out infinite alternate}@keyframes skp{from{opacity:.45}to{opacity:1}}.pdesc{font-size:16px!important;line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}.vawrap{display:flex;justify-content:flex-end;margin:12px 0 4px}.vawrap .btn{width:auto;padding:12px 18px;float:none}</style></head><body><main id="app"><img class="bannerimg" decoding="async" fetchpriority="high" src="/img/kent-banner-1200.jpg" alt="Kent Social Hub — Get your numbers &amp; logs. Fast, safe and affordable!" width="1200" height="675"><h1>Products</h1>
+<div class="row" style="margin-bottom:14px"><input id="q" placeholder="Search Products" style="border-radius:10px 0 0 10px"><button class="btn white" id="qb" style="border:1px solid #3A5BB5;border-radius:0 10px 10px 0">🔍</button></div>
+<a class="btn sand" href="#" id="sc">Shop by Categories</a>
+<div class="promo"><div style="font-size:54px">📲</div><h2>Buy SMS Numbers</h2><p>Buy SMS numbers for any app and any country verification on Kent Social Hub.</p><a class="btn white block" href="/sms">Buy Now 🛒</a></div>
+<div id="list"></div>
+<div id="dlg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;align-items:center;justify-content:center;padding:18px"><div class="card" style="max-width:520px;width:100%;margin:0;max-height:90vh;overflow:auto" id="dbox"></div></div></main><script src="/vault/vault.js"></script><script>(async()=>{const PK='vault_products_v1';let first=true;const preP=api('/api/market2/products').catch(e=>e);const stP=api('/api/market2/status').catch(()=>null);const userP=initShell('Products',{title:'Products'});let user=null;let items=[];const qs=new URLSearchParams(location.search);let cat=qs.get('category')||'';
+const stock=i=>i.stock==null?null:i.stock;const price=i=>i.price;
+const SHOW=2;
+function render(){const q=$('#q').value.trim().toLowerCase();let v=items.filter(i=>(!cat||i.category===cat)&&(!q||(i.title+' '+(i.description||'')+' '+(i.category||'')).toLowerCase().includes(q)));
+ const g={};v.forEach(i=>(g[i.category||'Other']=g[i.category||'Other']||[]).push(i));
+ const full=!!(cat||q);
+ const card=i=>{const s=stock(i);return `<div class="card"><div class="item">${i.picture?`<img src="${esc(i.picture)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=&quot;pic&quot;>📦</div>'">`:'<div class="pic">📦</div>'}<div style="flex:1"><h3>${esc(i.title)}</h3>${i.logTypeLabel?`<p style="margin:2px 0"><span class="pill">${esc(i.logTypeLabel)}</span></p>`:''}${i.description?`<p class="pdesc">${esc(i.description)}</p>`:''}<p>In Stock: ${s==null?'Available':s+' qty'}</p><p>Per Quantity: ${naira(price(i))}</p>${(s===0)?'<span class="pill failed">Sold out</span>':`<button class="btn" data-id="${i.id}">🛒&nbsp; Buy Now</button>`}</div></div></div>`};
+ let html=cat?'<div class="vawrap" style="justify-content:flex-start"><button class="btn" id="back">← All categories</button></div>':'';
+ html+=Object.keys(g).sort().map(c=>{const arr=g[c],more=!full&&arr.length>SHOW;return `<div class="bar">${esc(c)}</div>`+(full?arr:arr.slice(0,SHOW)).map(card).join('')+(more?`<div class="vawrap"><button class="btn" data-cat="${esc(c)}">View All (${arr.length})</button></div>`:'')}).join('')||'<div class="card empty">No products found</div>';
+ $('#list').innerHTML=html;
+ document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>buy(b.dataset.id));
+ document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{cat=b.dataset.cat;render();window.scrollTo(0,0)});
+ const bk=$('#back');if(bk)bk.onclick=()=>{cat='';render();window.scrollTo(0,0)}}
+function dlg(h){$('#dbox').innerHTML=h;$('#dlg').style.display='flex'}function close_(){$('#dlg').style.display='none'}W=window;
+async function buy(id){if(!user)return;const i=items.find(x=>String(x.id)===String(id));const ref=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():('r'+Date.now()+Math.random().toString(36).slice(2));
+ let body=`<h2>${esc(i.title)}</h2>${i.description?`<p class="muted" style="white-space:pre-line">${esc(i.description)}</p>`:''}<p style="font-size:20px">Price each: <b>${naira(i.price)}</b></p><label>Quantity</label><input id="qty" type="number" min="1" max="${i.stock==null?100:Math.min(100,i.stock)}" value="1">`;
+ body+=`<p class="muted" id="tot">Total: ${naira(i.price)}</p><p class="muted">Your wallet balance: ${naira(user.balance)}</p><div id="bm" class="msg"></div><div style="display:flex;gap:10px;margin-top:14px"><button class="btn white" style="border:1px solid #3A5BB5" id="cn">Cancel</button><button class="btn" id="ok" style="flex:1">Confirm purchase</button></div>`;
+ dlg(body);$('#cn').onclick=close_;
+ $('#qty').oninput=()=>{const q=Math.max(1,parseInt($('#qty').value)||1);$('#tot').textContent='Total: '+naira(i.price*q)};
+ $('#ok').onclick=async()=>{$('#ok').disabled=true;try{const d=await api('/api/market2/buy','POST',{productId:i.productKey,quantity:Math.max(1,parseInt($('#qty').value)||1),clientRef:ref});
+  if(d.pending){dlg(`<h2>Order received</h2><p class="muted">${esc(d.message||'Your order is being processed. Your details will appear in Orders shortly.')}</p><button class="btn block" id="dn">Done</button>`);$('#dn').onclick=()=>{close_();load()};return}
+  if(d.balance!=null)user.balance=d.balance;
+  let out=`<h2>✅ ${esc(d.title||i.title)}</h2><p class="muted">Purchase successful.${d.balance!=null?' New balance: '+naira(d.balance):''}</p>`;
+  if(d.keys&&d.keys.length)out+=`<label>Details</label><textarea readonly rows="6">${esc(d.keys.join('\n'))}</textarea>`;
+  out+=`<p class="muted">You can open this again any time from Orders.</p><button class="btn block" id="dn">Done</button>`;dlg(out);$('#dn').onclick=()=>{close_();load()}}
+  catch(e){if(!e.shown)notify(e.message,'err');$('#ok').disabled=false}}}
+async function load(){
+ const useEarly=first;first=false;
+ const st=useEarly?await stP:await api('/api/market2/status').catch(()=>null);
+ if(st&&st.market2Enabled===false){$('#list').innerHTML='<div class="card"><h2>Marketplace under maintenance</h2><p class="muted">'+esc(st.maintenanceMessage||'Please check back shortly.')+'</p></div>';return}
+ const d=useEarly?await preP:await api('/api/market2/products').catch(e=>e);
+ if(d instanceof Error){if(!items.length)$('#list').innerHTML='<div class="card"><p class="muted">'+esc(d.message||'The marketplace could not be loaded right now.')+'</p></div>';return}
+ items=Array.isArray(d)?d:[];try{localStorage.setItem(PK,JSON.stringify(items))}catch(e){}
+ render()}
+$('#q').oninput=render;$('#qb').onclick=render;$('#sc').onclick=e=>{e.preventDefault();$('#drawer').classList.add('open');const b=document.querySelector('[data-tg=cats]');if(b&&!b.classList.contains('open'))b.click()};
+$('#dlg').onclick=e=>{if(e.target.id==='dlg')close_()};
+try{const c=JSON.parse(localStorage.getItem(PK)||'null');if(Array.isArray(c)&&c.length){items=c;render()}else{$('#list').innerHTML=Array(4).fill('<div class="card sk"><div class="skp"></div><div style="flex:1"><div class="skl" style="width:60%"></div><div class="skl" style="width:90%"></div><div class="skl" style="width:35%"></div></div></div>').join('')}}catch(e){}
+user=await userP;if(!user)return;
+await load();})();</script></body></html>

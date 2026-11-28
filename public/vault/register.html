@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Create Account — Kent Social Hub</title><link rel="icon" href="/favicon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"><link rel="stylesheet" href="/vault/vault.css"><style>.gdiv{display:flex;align-items:center;gap:12px;margin:20px 0 14px;color:var(--muted);font-size:14px}.gdiv:before,.gdiv:after{content:"";flex:1;height:1px;background:var(--line)}.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:600}.gnote{text-align:center;font-size:13px;margin:10px 0 0}</style></head><body><div class="authwrap"><a class="logo" href="/"><img src="/vault/vault-logo.png" alt=""><span class="lname">Kent <em>Social Hub</em></span></a><img class="bannerimg" decoding="async" fetchpriority="high" src="/img/kent-banner-1200.jpg" alt="Kent Social Hub — Get your numbers &amp; logs. Fast, safe and affordable!" width="1200" height="675" >
+<div class="card"><h2>Create Account</h2><div id="m" class="msg"></div>
+<form id="f"><label>Your Name</label><input id="name" autocomplete="name" required>
+<label>Your Email</label><input id="email" type="email" autocomplete="email" required>
+<label>Your Country</label><select id="country"><option value="">Select Country</option></select>
+<label>Your WhatsApp Number</label><input id="phone" type="tel" autocomplete="tel" placeholder="e.g. 08012345678" required>
+<label>Your Password</label><input id="pw" type="password" autocomplete="new-password" required>
+<label>Confirm Your Password</label><input id="pw2" type="password" autocomplete="new-password" required>
+<br><button class="btn block" id="go">Register</button></form>
+<div class="gdiv"><span>or</span></div>
+<a class="btn white block gbtn" id="gbtn" href="/auth/google?agreedTerms=1"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.1 1.4-4.9 2.3-8.2 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg><span>Sign up with Google</span></a>
+<p class="muted gnote">By continuing with Google you agree to our Terms &amp; Conditions.</p>
+<div class="foot">Already registered? <a href="/login">Login</a></div></div></div>
+<script src="/vault/vault.js"></script><script>
+if(token())location.replace('/dashboard');
+(async()=>{try{const l=await fetch('/api/countries').then(r=>r.json());const list=Array.isArray(l)?l:(l.countries||[]);
+ $('#country').innerHTML='<option value="">Select Country</option>'+list.map(c=>`<option value="${esc(c.code||c.iso)}">${esc(c.name)}</option>`).join('')}catch(e){}
+ if(($('#country').options.length)<2)$('#country').innerHTML='<option value="NG">Nigeria</option><option value="GH">Ghana</option><option value="KE">Kenya</option><option value="ZA">South Africa</option><option value="US">United States</option><option value="GB">United Kingdom</option>'})();
+
+(()=>{const ref=new URLSearchParams(location.search).get('ref');if(ref)$('#gbtn').href='/auth/google?agreedTerms=1&ref='+encodeURIComponent(ref)})();
+$('#f').onsubmit=async e=>{e.preventDefault();const m=$('#m');m.className='msg';
+if($('#pw').value!==$('#pw2').value){m.textContent='Passwords do not match.';m.className='msg err';return}
+if(!$('#country').value){m.textContent='Please select your country.';m.className='msg err';return}
+$('#go').disabled=true;
+try{const ref=new URLSearchParams(location.search).get('ref')||'';const d=await api('/api/auth/register','POST',{name:$('#name').value,email:$('#email').value,country:$('#country').value,phoneCountry:$('#country').value,phone:$('#phone').value,password:$('#pw').value,refCode:ref});saveSession(d);location.replace('/dashboard')}
+catch(er){m.textContent=er.message;m.className='msg err'}finally{$('#go').disabled=false}};
+</script></body></html>

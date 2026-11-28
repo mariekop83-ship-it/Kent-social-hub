@@ -1,0 +1,17 @@
+{
+  "name": "Kent Social Hub",
+  "short_name": "Kent Social Hub",
+  "description": "Get your numbers & logs. Fast, safe and affordable!",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#040A1C",
+  "theme_color": "#040A1C",
+  "orientation": "portrait-primary",
+  "icons": [
+    { "src": "/img/vault-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/img/vault-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/img/vault-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

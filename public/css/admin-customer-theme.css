@@ -1,0 +1,126 @@
+/* KENT SOCIAL HUB admin panel = same design system as the customer panel (vault.css). Loaded last. No loaders / spinners. */
+html,html[data-theme],html[data-theme="light"],html[data-theme="dark"],:root{
+  --bg:#040A1C !important;--bg2:#050C24 !important;--bg3:#0A1633 !important;--bg4:#0F1F45 !important;
+  --card:#0A1633 !important;--card2:#0F1F45 !important;
+  --border:#1D3366 !important;--border2:#D0D7E5 !important;
+  --t1:#F4F8FF !important;--t2:#A8B9DE !important;--t3:#A8B9DE !important;
+  --gold:#1A64E6 !important;--gold2:#1557D6 !important;--gold3:#2DC8FF !important;
+  --blue:#5FB4FF !important;--green:#34D6A0 !important;--accent:#1A64E6 !important;--primary:#1A64E6 !important;--red:#FF7A8A !important;
+  --kb-control:#0F1F45 !important;--kb-surface:#0A1633 !important;--kb-glass:#0A1633 !important;--kb-ink:#F4F8FF !important;
+  --lvt-navy:#050C24 !important;--lvt-card:#0A1633 !important;--lvt-ink:#F4F8FF !important;--lvt-muted:#A8B9DE !important;
+}
+html,body{background:#040A1C !important;color:#F4F8FF !important;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif !important}
+body::before,body::after{display:none !important}
+/* header + side menu = customer top bar / drawer colour */
+.topbar,.sidebar{background:#050C24 !important;border-color:#1D3366 !important;color:#E6EEFF !important;box-shadow:none !important}
+.topbar *,.sidebar *{color:inherit}
+.sidebar a,.sidebar button,.sidebar .nav-item,.sidebar .ni{color:#E6EEFF !important;background:transparent !important;border-radius:8px}
+.sidebar a:hover,.sidebar button:hover{background:#12286A !important;color:#fff !important}
+.sidebar .active,.sidebar .on,.sidebar .nav-item.active,.sidebar .ni.active{background:#1A64E6 !important;color:#fff !important}
+/* cards, boxes, tables, inputs */
+.card,.stat,.stat-card,.box,.panel,.modal,.modal-box,.mbox,.info-box,.section,.sc,.kpi,.tile,.item,table,.tbl,.table-wrap{
+  background:#0A1633 !important;color:#F4F8FF !important;border:1px solid #1D3366 !important;border-radius:14px !important;box-shadow:0 1px 3px rgba(16,27,53,.06),0 6px 18px rgba(16,27,53,.05) !important;background-image:none !important}
+th{background:#0F1F45 !important;color:#A8B9DE !important}
+td,th{border-color:#1D3366 !important;color:#F4F8FF}
+input,select,textarea{background:#0A1633 !important;color:#F4F8FF !important;border:1px solid #2A4590 !important;border-radius:12px !important}
+input::placeholder,textarea::placeholder{color:#8DA2CF !important}
+h1,h2,h3,h4,label,p,span,div,td,li{text-shadow:none !important}
+h1,h2,h3,h4{color:#F4F8FF !important}
+.muted,small,.sub,.hint{color:#A8B9DE !important}
+.info-box{background:#0F2A5E !important;color:#F4F8FF !important;border-color:#2A4590 !important}
+/* buttons = customer dark button; accent for primary */
+.btn-gold,.btn,.btn-primary,button.primary{background:#1A64E6 !important;color:#fff !important;border:0 !important;box-shadow:none !important;background-image:none !important}
+.btn-gold:hover,.btn:hover,.btn-primary:hover,button.primary:hover{background:#1557D6 !important}
+.btn-ghost,.btn-outline,.btn-sm{background:#0A1633 !important;color:#F4F8FF !important;border:1px solid #2A4590 !important}
+a{color:#5FB4FF}
+/* login gate */
+#loginScreen,.login-screen,.login-wrap,#loginWrap{background:#0F1F45 !important}
+.login-card,.login-box{background:#0A1633 !important;border:1px solid #1D3366 !important;box-shadow:0 1px 4px rgba(0,0,0,.08) !important;color:#F4F8FF !important}
+/* NO loading effects of any kind */
+.spin,.spinner,.loader,#lvt-loader,#lvt-page-transition,.dbfl-overlay,#dbfl-overlay,#pgLoad,.lvt-dots,.skeleton{display:none !important}
+*,*::before,*::after{animation:none !important}
+/* leftovers */
+#passInput,.fg input,.lock-card input,.login-card input{background:#0A1633 !important;color:#F4F8FF !important;border:1px solid #2A4590 !important}
+.adm-hamburger,.topbar .btn-sm,.topbar button{background:transparent !important;color:#fff !important;border:1px solid #2A4590 !important;box-shadow:none !important;border-radius:8px !important}
+.adm-hamburger *,.topbar .btn-sm *{color:#fff !important}
+.adm-current{background:#050C24 !important;border-color:#1D3366 !important;color:#fff !important}
+.adm-current *,.adm-current .adm-current-hint{color:#D5E2FA !important}
+.lock-role-tab{background:transparent !important;color:#A8B9DE !important;box-shadow:none !important}
+.lock-role-tab.active{background:#1A64E6 !important;color:#fff !important;background-image:none !important}
+.lock-role-tab.active *{color:#fff !important}
+.topbar span[class*="badge"],.topbar .role-badge,.topbar .pill{background:#1A64E6 !important;color:#fff !important;border:0 !important}
+
+/* ═══ READABILITY FIX (admin) — dark text on white cards, visible boxes ═══ */
+html body .sec,html body .tab-panel .sec,html body .modal-box{background:#0A1633 !important;color:#F4F8FF !important;border:1px solid #1D3366 !important}
+html body .sec-title,html body .tab-panel .sec-title,html body .modal-title{color:#F4F8FF !important;font-weight:700 !important;border-bottom-color:#1D3366 !important;background:transparent !important}
+html body .sec-title *,html body .modal-title *{color:inherit !important}
+/* labels, names, small text */
+html body .tab-panel label,html body .tab-panel .fg label,html body .modal-box label,html body .form-row label{color:#F4F8FF !important;font-weight:600 !important;opacity:1 !important}
+html body .tab-panel td,html body .tab-panel td b,html body .tab-panel td strong,html body .tab-panel td div,html body .tab-panel p,html body .tab-panel li,html body .tab-panel b,html body .tab-panel strong,html body .modal-box p,html body .modal-box b{color:#F4F8FF !important;opacity:1 !important}
+html body .tab-panel small,html body .tab-panel td small,html body .tab-panel .muted,html body .tab-panel [style*="var(--t2)"],html body .tab-panel [style*="var(--t3)"]{color:#A8B9DE !important;opacity:1 !important}
+html body .tab-panel th{background:#0F1F45 !important;color:#A8B9DE !important;opacity:1 !important}
+html body .tab-panel td,html body .tab-panel th{border-bottom:1px solid #1D3366 !important}
+html body .tab-panel tr:hover td{background:#0F1F45 !important}
+html body .tab-panel .info-box,html body .tab-panel .info-box *{color:#F4F8FF !important}
+html body .tab-panel .sc-val{color:#F4F8FF !important}
+html body .tab-panel .sc-lbl{color:#A8B9DE !important}
+html body .tab-panel .pm-row-title{color:#F4F8FF !important}
+/* input / select / textarea boxes: white, dark text, clear border */
+html body .tab-panel input:not([type=checkbox]):not([type=radio]),html body .tab-panel select,html body .tab-panel textarea,html body .modal-box input:not([type=checkbox]):not([type=radio]),html body .modal-box select,html body .modal-box textarea{
+  background-color:#0A1633 !important;background-image:none !important;color:#F4F8FF !important;-webkit-text-fill-color:#F4F8FF !important;
+  border:1px solid #2A4590 !important;border-radius:10px !important;opacity:1 !important}
+html body .tab-panel select,html body .modal-box select{
+  appearance:none !important;-webkit-appearance:none !important;padding-right:38px !important;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23F4F8FF' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>") !important;
+  background-repeat:no-repeat !important;background-position:right 14px center !important}
+html body select option,html body select optgroup{background:#0A1633 !important;color:#F4F8FF !important}
+html body .tab-panel input::placeholder,html body .tab-panel textarea::placeholder{color:#A8B9DE !important;-webkit-text-fill-color:#A8B9DE !important;opacity:1 !important}
+html body .tab-panel input:focus,html body .tab-panel select:focus,html body .tab-panel textarea:focus{border-color:#2DC8FF !important;box-shadow:0 0 0 3px rgba(45,200,255,.28) !important;outline:none !important}
+html body .tab-panel input[type=checkbox],html body .tab-panel input[type=radio]{accent-color:#5FB4FF;opacity:1 !important}
+/* buttons */
+html body .tab-panel .btn-sm,html body .modal-box .btn-sm{background:#0A1633 !important;color:#F4F8FF !important;border:1px solid #2A4590 !important;font-weight:600 !important}
+html body .tab-panel .btn-sm[style*="var(--red)"],html body .tab-panel .btn-sm[onclick*="Reset"],html body .tab-panel .btn-sm[onclick*="Delete"],html body .tab-panel .btn-danger{background:#DC3545 !important;color:#ffffff !important;border:0 !important}
+html body .tab-panel .btn-gold,html body .tab-panel .btn-primary,html body .modal-box .btn-gold{background:#1A64E6 !important;color:#ffffff !important}
+html body .tab-panel .btn-secondary{background:#0A1633 !important;color:#F4F8FF !important;border:1px solid #2A4590 !important}
+
+/* ═══ KENT SOCIAL HUB — final contrast guarantees (white text only ever sits on deep blue) ═══ */
+html body .btn:not(#k),
+html body button.btn:not(#k),
+html body .btn-gold:not(#k),
+html body .btn-primary:not(#k),
+html body button.primary:not(#k),
+html body .submit:not(#k),
+html body .fpbtn:not(#k),
+html body .mx-pri:not(#k),
+html body .hm-tab.active:not(#k),
+html body .hm-tab.on:not(#k),
+html body #txnSegmented .active:not(#k),
+html body .sb-item.active:not(#k),
+html body .sb-group .sb-item.active:not(#k),
+html body .nav-avatar:not(#k),
+html body .dsh-avatar:not(#k),
+html body .btn-nav-reg:not(#k),
+html body .hero-cta:not(#k),
+html body .buy-btn:not(#k),
+html body .prod-select-btn:not(#k),
+html body .sfab-toggle:not(#k),
+html body .dsh-support-toggle:not(#k){
+  background:#1A64E6 !important;background-image:none !important;color:#fff !important;border-color:#1A64E6 !important}
+html body .btn:not(#k):hover,
+html body .btn-gold:not(#k):hover,
+html body .btn-primary:not(#k):hover,
+html body .buy-btn:not(#k):hover{background:#1557D6 !important}
+html body .sb-item.active *:not(#k),
+html body .btn *:not(#k),
+html body .btn-gold *:not(#k),
+html body .btn-primary *:not(#k){color:#fff !important}
+html body .dsh-balance-card:not(#k),
+html body .dsh-promo:not(#k),
+html body .wal-hero:not(#k){background:linear-gradient(135deg,#0A2F8F,#1557D6) !important;color:#fff !important}
+html body .btn-success:not(#k),
+html body .btn.green:not(#k){background:#0B7554 !important;background-image:none !important;color:#fff !important}
+html body .btn-danger:not(#k),
+html body button.danger:not(#k),
+html body .danger:not(#k){background:#C42B3F !important;background-image:none !important;color:#fff !important;border-color:#C42B3F !important}
+html body ::selection{background:#2DC8FF;color:#02060F}
+html body :focus-visible{outline:2px solid #2DC8FF !important;outline-offset:2px}
