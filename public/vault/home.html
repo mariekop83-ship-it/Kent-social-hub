@@ -153,6 +153,12 @@ footer nav{display:flex;gap:22px}footer a:hover{color:#fff}
 .msg.err{display:block;background:#3A0F1B;color:#FFB3BE}.msg.ok{display:block;background:#0B3327;color:#7BE8C0}
 .two2{display:grid;gap:0 12px}@media(min-width:460px){.two2{grid-template-columns:1fr 1fr}}
 body.lock{overflow:hidden}
+.gdiv{display:flex;align-items:center;gap:12px;margin:18px 0 12px;color:var(--muted);font-size:14px}
+.gdiv:before,.gdiv:after{content:"";flex:1;height:1px;background:var(--line2)}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:13px 14px;border-radius:12px;background:#fff;color:#1F2937;font-weight:700;font-size:16px;font-family:inherit;text-decoration:none;border:1px solid #fff;transition:background .15s}
+.gbtn:hover{background:#EEF2FF}
+.gnote{text-align:center;font-size:12.5px;color:var(--muted);margin:10px 0 0;line-height:1.45}
+.gwrap.off{display:none}
 
 /* reveal */
 .rv{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .7s ease}
@@ -316,6 +322,7 @@ body.lock{overflow:hidden}
    <label for="inPw">Password</label><div class="pw"><input id="inPw" type="password" autocomplete="current-password" required><button type="button" data-show="inPw">Show</button></div>
    <div class="row"><span></span><a href="#" id="lost">Lost password?</a></div>
    <button class="btn primary go" id="goIn">Sign in</button>
+   <div class="gdiv gwrap"><span>or</span></div><a class="gbtn gwrap" href="/auth/google?agreedTerms=1" data-google><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.1 1.4-4.9 2.3-8.2 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg><span>Continue with Google</span></a><p class="gnote gwrap">By continuing with Google you agree to our Terms &amp; Conditions.</p>
    <div class="sw">New here? <a href="#" data-auth="up">Create an account</a></div>
   </form>
 
@@ -330,6 +337,7 @@ body.lock{overflow:hidden}
    <div class="two2"><div><label for="upPw">Password</label><div class="pw"><input id="upPw" type="password" autocomplete="new-password" minlength="8" required><button type="button" data-show="upPw">Show</button></div></div>
    <div><label for="upPw2">Confirm password</label><input id="upPw2" type="password" autocomplete="new-password" minlength="8" required></div></div>
    <button class="btn primary go" id="goUp">Create account</button>
+   <div class="gdiv gwrap"><span>or</span></div><a class="gbtn gwrap" href="/auth/google?agreedTerms=1" data-google><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.1 1.4-4.9 2.3-8.2 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg><span>Sign up with Google</span></a><p class="gnote gwrap">By continuing with Google you agree to our Terms &amp; Conditions.</p>
    <div class="sw">Already have an account? <a href="#" data-auth="in">Sign in</a></div>
   </form>
 
@@ -398,7 +406,7 @@ body.lock{overflow:hidden}
   }
   function closeAuth(){
     ov.classList.remove('open');document.body.classList.remove('lock');
-    try{if(/^#sign/.test(location.hash))history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+    try{if(/^\/(login|signin|register|signup)\/?$/i.test(location.pathname))history.replaceState(null,'','/');else if(/^#sign/.test(location.hash))history.replaceState(null,'',location.pathname+location.search)}catch(e){}
     if(lastFocus&&lastFocus.focus)try{lastFocus.focus()}catch(e){}
   }
   // every element with data-auth opens / switches the popup (no page change)
@@ -469,12 +477,39 @@ body.lock{overflow:hidden}
       view('fIn');$('inEmail').value=resetEmail;$('inPw').value='';setMsg('mIn',d.message||'Password updated. You can now sign in.','ok')})
     .catch(function(er){setMsg('mR2',er.message,'err')}).then(function(){busy(b,false,1)})};
 
-  // open from a link like  /#signin  /#signup  or a referral link  /?ref=CODE
+  // Google button: carries the referral code, and is hidden when Google sign-in is not set up on the server
+  (function(){
+    var ref='';try{ref=new URLSearchParams(location.search).get('ref')||''}catch(x){}
+    document.querySelectorAll('[data-google]').forEach(function(a){if(ref)a.href='/auth/google?agreedTerms=1&ref='+encodeURIComponent(ref)});
+    fetch('/api/public/auth-config').then(function(r){return r.json()}).then(function(c){
+      if(c&&c.google===false)document.querySelectorAll('.gwrap').forEach(function(e){e.classList.add('off')})}).catch(function(){});
+  })();
+
+  // coming back from Google: /login?googleLoginCode=...  (or an error)
+  function googleReturn(){
+    var q;try{q=new URLSearchParams(location.search)}catch(x){return false}
+    var code=q.get('googleLoginCode'),err=q.get('googleLoginError');
+    if(code){
+      openAuth('in');setMsg('mIn','Signing you in with Google…','ok');
+      post('/api/auth/google/exchange',{code:code}).then(function(d){saveSession(d);location.replace('/dashboard')})
+        .catch(function(er){setMsg('mIn',er.message,'err')});
+      try{history.replaceState(null,'','/login')}catch(x){}
+      return true}
+    if(err){
+      openAuth('in');setMsg('mIn',q.get('googleLoginMsg')||'Google sign-in failed. Please try again.','err');
+      try{history.replaceState(null,'','/login')}catch(x){}
+      return true}
+    return false}
+
+  // open from /login, /register, a link like  /#signin  /#signup  or a referral link  /?ref=CODE
   function fromUrl(){
-    var h=location.hash,ref='';try{ref=new URLSearchParams(location.search).get('ref')||''}catch(x){}
+    if(googleReturn())return;
+    var h=location.hash,ref='',p=location.pathname.toLowerCase().replace(/\/$/,'');
+    try{ref=new URLSearchParams(location.search).get('ref')||''}catch(x){}
     var signedIn='';try{signedIn=localStorage.getItem('lvt_token')||localStorage.getItem('token')||''}catch(x){}
     if(signedIn)return;
-    if(h==='#signup'||ref)openAuth('up');else if(h==='#signin'||h==='#login')openAuth('in');
+    if(p==='/register'||p==='/signup'||h==='#signup'||ref)openAuth('up');
+    else if(p==='/login'||p==='/signin'||h==='#signin'||h==='#login')openAuth('in');
   }
   fromUrl();
 })();

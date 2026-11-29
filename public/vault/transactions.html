@@ -1,2 +1,28 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Transactions — Kent Social Hub</title><link rel="icon" href="/favicon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"><link rel="stylesheet" href="/vault/vault.css"></head><body><main id="app"><img class="bannerimg" decoding="async" fetchpriority="high" src="/img/kent-banner-1200.jpg" alt="Kent Social Hub — Get your numbers &amp; logs. Fast, safe and affordable!" width="1200" height="675"><h1>Transactions</h1><div class="card"><div class="scroll"><table><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Amount</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div></div></main><script src="/vault/vault.js"></script><script>(async()=>{const tP=api('/api/user/transactions').catch(()=>[]);const user=await initShell('Transactions',{title:'Transactions'});if(!user)return;const t=await tP;$('#rows').innerHTML=t.map(x=>`<tr><td>${new Date(x.createdAt).toLocaleDateString()}</td><td>${esc(x.type)}</td><td>${esc(x.description||'')}</td><td>${naira(x.amount)}</td><td><span class="pill ${esc(x.status)}">${esc(x.status)}</span></td></tr>`).join('')||'<tr><td colspan="5" class="muted" style="text-align:center;padding:24px">No transactions yet</td></tr>'
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Transactions — Kent Social Hub</title><link rel="icon" href="/favicon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"><link rel="stylesheet" href="/vault/vault.css">
+<style>
+.txl{margin:-6px 0}
+.tx{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.tx:first-child{border-top:0}
+.tx .l{min-width:0;flex:1}
+.tx .l b{display:block;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx .l small{display:block;margin-top:3px;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx .r{flex:none;text-align:right}
+.tx .r b{display:block;font-size:16px;font-weight:700;white-space:nowrap}
+.tx .r b.in{color:#34D6A0}.tx .r b.out{color:#FF8A98}
+.tx .r .pill{margin-top:4px;font-size:12px;padding:2px 9px}
+</style></head><body><main id="app"><img class="bannerimg" decoding="async" fetchpriority="high" src="/img/kent-banner-1200.jpg" alt="Kent Social Hub — Get your numbers &amp; logs. Fast, safe and affordable!" width="1200" height="675"><h1>Transactions</h1><div class="card"><div class="txl" id="rows"><p class="muted" style="text-align:center;padding:24px 0">Loading…</p></div></div></main><script src="/vault/vault.js"></script><script>(async()=>{const tP=api('/api/user/transactions').catch(()=>[]);const user=await initShell('Transactions',{title:'Transactions'});if(!user)return;const t=await tP;
+const IN=['deposit','admin_credit','refund'];
+const TYPE={deposit:'Deposit',purchase:'Purchase',admin_credit:'Credit',admin_debit:'Debit',refund:'Refund'};
+/* Short, readable label for every row. Old long descriptions are shortened here, so existing history looks tidy too. */
+function label(x){
+ const d=String(x.description||'').trim();
+ let m=d.match(/₦([\d,.]+) received, ₦([\d,.]+) fee/);
+ if(m&&/^(VA|Bank transfer)/i.test(d))return 'Bank transfer · ₦'+m[1]+' received';
+ if(/^VA (bank transfer )?deposit/i.test(d)||/^Bank transfer/i.test(d))return 'Bank transfer deposit';
+ if(/^payment link/i.test(d)||/payment.?link/i.test(d))return 'Card / payment link deposit';
+ if(!d)return TYPE[x.type]||x.type||'Transaction';
+ return d.length>46?d.slice(0,44).trim()+'…':d}
+const when=v=>{const D=new Date(v);return D.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})+' · '+D.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})};
+$('#rows').innerHTML=t.map(x=>{const inn=IN.includes(x.type);
+ return `<div class="tx"><div class="l"><b title="${esc(x.description||'')}">${esc(label(x))}</b><small>${esc(when(x.createdAt))} · ${esc(TYPE[x.type]||x.type)}</small></div><div class="r"><b class="${inn?'in':'out'}">${inn?'+':'−'}${naira(x.amount)}</b><span class="pill ${esc(x.status)}">${esc(x.status)}</span></div></div>`}).join('')||'<p class="muted" style="text-align:center;padding:24px 0">No transactions yet</p>'
 })();</script></body></html>
