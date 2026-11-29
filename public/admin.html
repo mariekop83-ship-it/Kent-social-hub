@@ -890,8 +890,9 @@ tr:hover td{background:rgba(255,255,255,.035)}
           &nbsp;&nbsp;2. Set webhook URL to: <code style="background:var(--bg3);padding:2px 6px;border-radius:4px;font-size:12px">https://YOUR-SITE.com/api/webhooks/flutterwave</code><br>
           &nbsp;&nbsp;3. Set Secret Hash to the same value as your <code style="background:var(--bg3);padding:2px 6px;border-radius:4px;font-size:12px">FLW_WEBHOOK_HASH</code> env var<br>
           &nbsp;&nbsp;4. Tick <b>charge.completed</b> event and save<br><br>
-          <b style="color:var(--t1)">Step 3 — Create accounts for users:</b><br>
-          &nbsp;&nbsp;• Use the "Find User & Create Account" tool below<br>
+          <b style="color:var(--t1)">Step 3 — Accounts for users:</b><br>
+          &nbsp;&nbsp;• <b>New sign-ups get an account automatically</b> (email and Google) — nothing to do. Older customers get theirs the first time they open Fund Naira, or you can use "Generate for everyone missing one" below<br>
+          &nbsp;&nbsp;• To fix a single customer, use the "Create Virtual Account for a User" tool below<br>
           &nbsp;&nbsp;• Or use the "All Virtual Accounts" list to manage existing ones<br><br>
           <b style="color:var(--t1)">Step 4 — Enable/disable:</b><br>
           &nbsp;&nbsp;• Toggle individual users on/off with the Enable/Disable buttons<br>
@@ -906,6 +907,25 @@ tr:hover td{background:rgba(255,255,255,.035)}
  <button class="btn-primary" id="vaGlobalEnableBtn" onclick="setVAGlobal(true)" style="display:none"><svg class="icon i-check-circle" aria-hidden="true"><use href="#i-check-circle"/></svg> Enable All Virtual Accounts</button>
  <button class="btn-danger" id="vaGlobalDisableBtn" onclick="setVAGlobal(false)" style="display:none"><svg class="icon i-stop" aria-hidden="true"><use href="#i-stop"/></svg> Disable All Virtual Accounts</button>
         </div>
+      </div>
+      <div class="sec">
+ <div class="sec-title"><svg class="icon i-bank" aria-hidden="true"><use href="#i-bank"/></svg> Automatic Accounts for Customers</div>
+        <div class="info-box" style="margin-bottom:14px">When this is ON, every new Nigerian customer gets a permanent bank account number the moment they sign up. It is already waiting on their Fund Naira page, so they never press a "generate" button. Money sent to it drops into their wallet automatically.</div>
+        <div id="vaStats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px">
+          <div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px 14px"><div style="font-size:11px;color:var(--t2);text-transform:uppercase;letter-spacing:.04em">Customers (Nigeria)</div><div id="vaStatEligible" style="font-size:22px;font-weight:800;color:var(--t1)">—</div></div>
+          <div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px 14px"><div style="font-size:11px;color:var(--t2);text-transform:uppercase;letter-spacing:.04em">With an account</div><div id="vaStatWith" style="font-size:22px;font-weight:800;color:var(--green)">—</div></div>
+          <div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px 14px"><div style="font-size:11px;color:var(--t2);text-transform:uppercase;letter-spacing:.04em">Still without</div><div id="vaStatMissing" style="font-size:22px;font-weight:800;color:var(--t1)">—</div></div>
+          <div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px 14px"><div style="font-size:11px;color:var(--t2);text-transform:uppercase;letter-spacing:.04em">Switched off</div><div id="vaStatOff" style="font-size:22px;font-weight:800;color:var(--t1)">—</div></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px">
+          <span style="font-size:13.5px;font-weight:600" id="vaAutoStatus">Loading…</span>
+          <button class="btn-secondary" id="vaAutoBtn" onclick="toggleVAAuto()" style="display:none;padding:8px 16px">Turn off</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <button class="btn-primary" id="vaBulkBtn" onclick="generateMissingVA()"><svg class="icon i-plus" aria-hidden="true"><use href="#i-plus"/></svg> Generate for everyone missing one</button>
+          <button class="btn-secondary" onclick="loadVAAuto()" style="font-size:12.5px"><svg class="icon i-refresh" aria-hidden="true"><use href="#i-refresh"/></svg> Refresh</button>
+        </div>
+        <div id="vaBulkFeedback" class="fb" style="margin-top:10px"></div>
       </div>
       <div class="sec">
  <div class="sec-title"><svg class="icon i-plus" aria-hidden="true"><use href="#i-plus"/></svg> Create Virtual Account for a User</div>
@@ -1222,7 +1242,7 @@ function switchTab(name,el) {
   if(name==='receipts')     loadReceipts();
   if(name==='deptutorials') loadDepositTutorialsAdmin();
   if(name==='finance')      { finLoadSettings(); finSearch(); finLoadWebhooks(); }
-  if(name==='virtualaccounts') { loadVASettings(); loadVAList(); loadVADeposits(); }
+  if(name==='virtualaccounts') { loadVASettings(); loadVAAuto(); loadVAList(); loadVADeposits(); }
   if(name==='sitelinks')    loadSiteLinksAdmin();
 }
 const ADMIN_BUILD = '2026-10-25-admin-v15';
@@ -2167,6 +2187,54 @@ async function setVAGlobal(enabled) {
  showToast(enabled ? ' Virtual accounts enabled globally' : ' Virtual accounts disabled globally', enabled ? 'ok' : 'err');
     loadVASettings();
  } catch(e) { showToast(' ' + e.message, 'err'); }
+}
+let _vaAutoOn = true;
+async function loadVAAuto() {
+  const st = document.getElementById('vaAutoStatus'), btn = document.getElementById('vaAutoBtn');
+  if (!st) return;
+  try {
+    const [s, stats] = await Promise.all([aFetch('/api/admin/virtual-accounts/settings'), aFetch('/api/admin/virtual-accounts/stats')]);
+    _vaAutoOn = s.autoCreate !== false;
+    st.innerHTML = _vaAutoOn
+      ? '<span style="color:var(--green);font-weight:800"><svg class="icon i-check-circle" aria-hidden="true"><use href="#i-check-circle"/></svg> Automatic accounts are ON — new customers get one at sign-up</span>'
+      : '<span style="color:var(--red);font-weight:800"><svg class="icon i-stop" aria-hidden="true"><use href="#i-stop"/></svg> Automatic accounts are OFF — customers must tap “Get my account number”</span>';
+    btn.textContent = _vaAutoOn ? 'Turn off' : 'Turn on';
+    btn.style.display = 'inline-flex';
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = Number(v || 0).toLocaleString('en-NG'); };
+    set('vaStatEligible', stats.eligible); set('vaStatWith', stats.withAccount); set('vaStatMissing', stats.missing); set('vaStatOff', stats.disabled);
+    const bulk = document.getElementById('vaBulkBtn');
+    if (bulk) bulk.disabled = !stats.missing;
+  } catch (e) { st.textContent = 'Failed to load: ' + e.message; }
+}
+async function toggleVAAuto() {
+  try {
+    await aFetch('/api/admin/virtual-accounts/settings', 'PUT', { autoCreate: !_vaAutoOn });
+    showToast(!_vaAutoOn ? 'Automatic accounts turned ON' : 'Automatic accounts turned OFF', !_vaAutoOn ? 'ok' : 'err');
+    loadVAAuto();
+  } catch (e) { showToast(e.message, 'err'); }
+}
+let _vaBulkBusy = false;
+async function generateMissingVA() {
+  if (_vaBulkBusy) return;
+  const fb = document.getElementById('vaBulkFeedback'), btn = document.getElementById('vaBulkBtn');
+  if (!confirm('Create a virtual account for every Nigerian customer who does not have one yet? This calls Flutterwave once per customer and runs in small batches — keep this page open until it says done.')) return;
+  _vaBulkBusy = true; if (btn) btn.disabled = true;
+  let made = 0, failed = 0, lastErr = '';
+  try {
+    for (let round = 0; round < 200; round++) {
+      setFb(fb, `Working… ${made} created so far${failed ? ', ' + failed + ' failed' : ''}`, '');
+      const r = await aFetch('/api/admin/virtual-accounts/create-missing', 'POST', { limit: 15 });
+      made += r.created || 0; failed += r.failed || 0; if (r.firstError) lastErr = r.firstError;
+      if (!r.tried || !r.remaining) break;
+      if ((r.created || 0) === 0 && (r.failed || 0) > 0 && failed >= 15) break; // provider is rejecting everything — stop
+    }
+    setFb(fb, `Done — ${made} account${made === 1 ? '' : 's'} created` + (failed ? `, ${failed} failed${lastErr ? ' (' + lastErr + ')' : ''}. Press again to retry those.` : '.'), failed ? 'err' : 'ok');
+  } catch (e) {
+    setFb(fb, `Stopped after ${made} created: ${e.message}`, 'err');
+  } finally {
+    _vaBulkBusy = false; if (btn) btn.disabled = false;
+    loadVAAuto(); loadVAList();
+  }
 }
 async function loadVAList() {
   const list = document.getElementById('vaList');
