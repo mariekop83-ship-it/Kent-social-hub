@@ -8,61 +8,208 @@
 .gw b{font-size:20px}.gw small{display:block;opacity:.7;font-size:15px}
 .res{padding:12px 14px;border-radius:10px;margin-bottom:14px;font-size:18px}
 .res.ok{background:rgba(34,197,94,.15)}.res.bad{background:rgba(239,68,68,.15)}.res.wait{background:rgba(245,158,11,.15)}
+/* Virtual account card */
+.va-box{background:var(--card2);border:1px solid var(--line2);border-radius:14px;padding:2px 16px;margin:14px 0 12px}
+.va-row{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:10px;row-gap:4px;padding:13px 0;border-top:1px solid var(--line)}
+.va-row:first-child{border-top:0}
+.va-row .l{grid-column:1/-1;color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.06em}
+.va-row .v{min-width:0;font-weight:700;font-size:17px;word-break:break-word}
+.va-row:first-child .v{grid-column:1/-1}
+.va-row .v.num{font-size:26px;letter-spacing:1.5px;font-variant-numeric:tabular-nums}
+.va-copy{flex:none;border:1px solid var(--line2);background:transparent;color:var(--text);border-radius:10px;padding:7px 13px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
+.va-copy:hover{background:var(--sidehi)}.va-copy.done{background:#0B3327;color:#7BE8C0;border-color:#0B3327}
+.sk{display:inline-block;height:1.05em;width:70%;max-width:220px;border-radius:6px;vertical-align:middle;background:linear-gradient(90deg,var(--card) 25%,var(--line) 50%,var(--card) 75%);background-size:200% 100%;animation:sk 1.2s linear infinite}
+.va-row .v.num .sk{height:1.1em}
+@keyframes sk{to{background-position:-200% 0}}
+.va-live{display:flex;align-items:center;gap:9px;font-size:14px;color:var(--muted);margin:2px 0 4px}
+.va-live i{flex:none;width:9px;height:9px;border-radius:50%;background:#16B887;animation:vapulse 1.6s infinite}
+@keyframes vapulse{0%{box-shadow:0 0 0 0 rgba(22,184,135,.55)}70%{box-shadow:0 0 0 8px rgba(22,184,135,0)}100%{box-shadow:0 0 0 0 rgba(22,184,135,0)}}
+.va-note{font-size:14px;line-height:1.55;margin:8px 0 0}
+.va-bal{display:flex;justify-content:space-between;align-items:center;font-size:15px;color:var(--muted);margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.va-bal b{color:var(--text);font-size:18px}
+.va-msg{padding:14px 16px;border-radius:12px;background:var(--warn);color:var(--warnt);border:1px solid var(--line2);font-size:15px;line-height:1.5;margin:12px 0}
+details.more{margin-top:0}
+details.more>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:17px;font-weight:600;padding:2px 0}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary:after{content:"⌄";font-size:20px;transition:transform .2s;color:var(--muted)}
+details.more[open]>summary:after{transform:rotate(180deg)}
+details.more .inner{margin-top:12px}
 </style></head><body><main id="app"><img class="bannerimg" decoding="async" fetchpriority="high" src="/img/kent-banner-1200.jpg" alt="Kent Social Hub — Get your numbers &amp; logs. Fast, safe and affordable!" width="1200" height="675"><h1>Deposit</h1>
 <div id="result"></div>
-<div class="card"><h2>Fund your wallet</h2>
-<div id="body"></div></div></main>
+<div class="card" id="vaCard"><h2>Fund your wallet</h2>
+<p class="muted" id="vaIntro" style="margin:0 0 4px;font-size:15px;line-height:1.5">Transfer any amount to your personal account below. Your wallet is credited automatically, no screenshot and no approval needed.</p>
+<div id="vaBody">
+ <div class="va-box">
+  <div class="va-row"><span class="l">Bank</span><span class="v" id="vaBank"><span class="sk"></span></span></div>
+  <div class="va-row"><span class="l">Account number</span><span class="v num" id="vaNum"><span class="sk"></span></span><button type="button" class="va-copy" id="cpNum" style="visibility:hidden">Copy</button></div>
+  <div class="va-row"><span class="l">Account name</span><span class="v" id="vaName"><span class="sk"></span></span><button type="button" class="va-copy" id="cpName" style="visibility:hidden">Copy</button></div>
+ </div>
+ <div class="va-live" id="vaLive" style="visibility:hidden"><i></i><span>Waiting for your transfer. Your balance updates here automatically.</span></div>
+ <p class="muted va-note" id="vaFee" style="visibility:hidden">Send from any Nigerian bank app or USSD. A small flat service fee (₦10 to ₦100 depending on the amount) is deducted from each transfer.</p>
+ <div class="va-bal" id="vaBalRow" style="visibility:hidden"><span>Wallet balance</span><b id="vaBal">₦0.00</b></div>
+</div>
+</div>
+<div class="card" id="otherCard" style="display:none"><details class="more" id="moreDet"><summary id="moreSum">Pay with card or other methods</summary><div class="inner" id="body"></div></details></div>
+</main>
 <script src="/vault/vault.js"></script>
-<script>(async()=>{
+<script>(()=>{
+/* ── Start everything the moment the page opens: the account details are requested in parallel with the
+   shell, and the last known details are drawn instantly from this device so nothing waits for the network. ── */
+const hasTok=!!token();
+const vaP=hasTok?api('/api/user/virtual-account').catch(e=>({__err:e.message})):Promise.resolve({__err:'login'});
+const pmP=hasTok?api('/api/deposit/payment-methods').catch(()=>({})):Promise.resolve({});
+const CK='ksh_va_cache_v1';
+let who='';try{const u=JSON.parse(localStorage.getItem('lvt_user')||'null');who=u&&(u.email||u._id||u.id)||''}catch(e){}
+const setHtml=(id,h)=>{const e=document.getElementById(id);if(e)e.innerHTML=h};
+const show=(id,on)=>{const e=document.getElementById(id);if(e)e.style.visibility=on?'visible':'hidden'};
+function drawAcct(a){
+ setHtml('vaBank',esc(a.bankName||'Wema Bank'));
+ setHtml('vaNum',esc(a.accountNumber));
+ setHtml('vaName',esc(a.accountName||''));
+ ['cpNum','cpName','vaLive','vaFee'].forEach(i=>show(i,true));
+}
+try{const c=JSON.parse(localStorage.getItem(CK)||'null');if(c&&who&&c.who===who&&c.accountNumber){drawAcct(c)}}catch(e){}
+
+function copyText(t,btn){
+ const done=()=>{const o=btn.textContent;btn.textContent='Copied';btn.classList.add('done');setTimeout(()=>{btn.textContent='Copy';btn.classList.remove('done')},1600)};
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,()=>fallback())}else fallback();
+ function fallback(){try{const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();done()}catch(e){}}
+}
+document.getElementById('cpNum').onclick=function(){copyText(document.getElementById('vaNum').textContent.trim(),this)};
+document.getElementById('cpName').onclick=function(){copyText(document.getElementById('vaName').textContent.trim(),this)};
+
+(async()=>{
 const user=await initShell('Fund Naira',{title:'Fund Naira'});if(!user)return;
-const NAMES={flutterwave:'Flutterwave',paystack:'Paystack',korapay:'Kuropay'};
-const SUB={flutterwave:'Card, bank transfer, USSD & more',paystack:'Card, bank & transfer',korapay:'Card & bank transfer'};
-const q=new URLSearchParams(location.search),dep=q.get('deposit'),txRef=q.get('txRef');
 const R=$('#result');
 const say=(t,c)=>{R.innerHTML='<div class="res '+c+'">'+esc(t)+'</div>'};
+const q=new URLSearchParams(location.search),dep=q.get('deposit'),txRef=q.get('txRef');
 if(dep==='success')say('✅ Payment received — your wallet has been credited.','ok');
 else if(dep==='failed')say('❌ Payment was not completed. Nothing was charged — you can try again.','bad');
 else if(dep==='cancelled')say('Payment cancelled. You can try again any time.','bad');
 else if(dep==='pending'&&txRef){say('⏳ Confirming your payment… this usually takes a few seconds.','wait');
  let n=0;const t=setInterval(async()=>{n++;try{const s=await api('/api/deposit/paymentlink/status/'+encodeURIComponent(txRef));
-  if(s.status==='success'){clearInterval(t);say('✅ Payment received — your wallet has been credited.','ok')}
+  if(s.status==='success'){clearInterval(t);say('✅ Payment received — your wallet has been credited.','ok');loadHistory()}
   else if(s.status==='failed'){clearInterval(t);say('❌ Payment failed. Nothing was charged.','bad')}}catch(e){}
   if(n>=20){clearInterval(t);say('Still confirming. If you were charged, your wallet will be credited automatically — or contact support.','wait')}},3000)}
 if(dep)history.replaceState(null,'','/deposit');
 
-let pm={};try{pm=await api('/api/deposit/payment-methods')}catch(e){}
-const usd=pm.payCurrency==='USD',cur=usd?'$':'₦',min=usd?1:100;
-const gws=pm.gateways||{};
-const pl=pm.paymentlink||{enabled:true};
-const avail=Object.keys(NAMES).filter(k=>gws[k]&&gws[k].available);
-const body=$('#body');
-if(!avail.length||pl.enabled===false){
- const msg=(pl.enabled===false&&pl.disabledMessage)||Object.keys(gws).map(k=>gws[k].disabledMessage).find(Boolean)||'Online payment is currently unavailable.';
- body.innerHTML='<div class="alert">'+esc(msg)+'<br>To fund your account, please contact our support team on WhatsApp.</div><button class="btn green block" id="wa">💬&nbsp; Contact Us on WhatsApp</button>';
- $('#wa').onclick=()=>{const n=(window.VAULT_LINKS&&VAULT_LINKS.wa)||'';if(!n){alert('Support WhatsApp is not set up yet.');return}
-  window.open(n+(n.includes('?')?'&':'?')+'text='+encodeURIComponent('Hello, I want to fund my Kent Social Hub account ('+user.email+').'),'_blank')};
- return}
-let pick=avail.includes(pm.defaultGateway)?pm.defaultGateway:avail[0];
-body.innerHTML='<label>Choose payment method</label><div class="gws" id="gws"></div>'+
- '<label>Amount to deposit ('+cur+')</label><div class="row"><span class="addon">'+cur+'</span><input id="amt" type="number" inputmode="decimal" placeholder="Enter amount"></div>'+
- '<p class="muted" style="font-size:19px">Minimum deposit: '+cur+min.toLocaleString()+'. A small service fee is added at checkout.</p>'+
- '<div id="err" class="res bad" style="display:none"></div><button class="btn green block" id="pay">Continue payment</button>';
-const draw=()=>{$('#gws').innerHTML=avail.map(k=>'<button type="button" class="gw '+(k===pick?'on':'')+'" data-g="'+k+'"><span class="dot"></span><span><b>'+NAMES[k]+'</b><small>'+SUB[k]+'</small></span></button>').join('');
- document.querySelectorAll('.gw').forEach(b=>b.onclick=()=>{pick=b.dataset.g;draw()})};
-draw();
-$('#pay').onclick=async()=>{const a=Number($('#amt').value||0),e=$('#err');e.style.display='none';
- if(!a||a<min){e.textContent='Minimum deposit is '+cur+min.toLocaleString();e.style.display='block';return}
- const ask=window.askConfirm?askConfirm('You will be taken to the secure '+NAMES[pick]+' page to complete your payment (card, bank transfer or USSD). Your wallet is credited automatically once payment is confirmed.',
-  {title:'Continue payment?',okText:'Continue payment',cancelText:'Cancel',rows:[['Payment method',NAMES[pick]],['Amount to deposit',cur+a.toLocaleString()],['Service fee','Added at checkout']]})
-  :Promise.resolve(confirm('Continue to '+NAMES[pick]+' to pay '+cur+a.toLocaleString()+'?'));
- if(!(await ask))return;
- const b=$('#pay');b.disabled=true;b.textContent='Opening '+NAMES[pick]+' payment page…';
- try{const d=await api('/api/deposit/paymentlink/create','POST',{amount:a,gateway:pick});location.href=d.link}
- catch(x){e.textContent=x.message;e.style.display='block';b.disabled=false;b.textContent='Continue payment'}};
-})();</script><script>(async()=>{try{const rows=await api('/api/user/deposit-history');const host=document.querySelector('main#app');if(!host)return;
-const lab={success:['Successful','#34D6A0'],pending:['Pending','#5FB4FF'],failed:['Not completed','#FF8A98']};
-const c=document.createElement('div');c.className='card';
-c.innerHTML='<h2>Recent deposits</h2>'+(!rows.length?'<p class="muted">No deposits yet.</p>':rows.map(r=>{const l=lab[r.status]||lab.pending;
-return '<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid rgba(128,128,128,.25)"><span>'+esc(r.method)+'<br><small style="opacity:.65">'+new Date(r.createdAt).toLocaleString()+(r.ref?' · '+esc(r.ref):'')+'</small></span><span style="text-align:right"><b>₦'+Number(r.amount||0).toLocaleString()+'</b><br><small style="color:'+l[1]+'">'+l[0]+'</small></span></div>'}).join(''));
-host.appendChild(c)}catch(e){}})();</script>
+const fmtN=n=>'₦'+Number(n||0).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});
+const vaCard=$('#vaCard'),other=$('#otherCard'),det=$('#moreDet');
+let pm={};const pmReady=pmP.then(v=>{pm=v||{}});
+
+/* ── Virtual account state machine ── */
+let poller=null,baseBal=null,ticks=0,shown=false,retries=0;
+function hideVa(){vaCard.style.display='none'}
+function vaMessage(html){ // replace the card body with a message (+ optional button)
+ $('#vaBody').innerHTML=html;
+}
+function stopPoll(){if(poller){clearInterval(poller);poller=null}}
+function startPoll(){
+ stopPoll();baseBal=null;ticks=0;
+ const tick=async()=>{
+  if(document.hidden)return;
+  if(++ticks>600){stopPoll();return}
+  try{
+   const d=await api('/api/user/virtual-account/latest-deposit');const b=Number(d.balance);if(isNaN(b))return;
+   if(baseBal===null){baseBal=b;return}
+   if(b>baseBal){
+    const gained=b-baseBal;baseBal=b;
+    $('#vaBal').textContent=fmtN(b);
+    say('✅ '+fmtN(gained)+' received — your wallet has been credited.','ok');
+    try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){}
+    try{if(window.notify)window.notify(fmtN(gained)+' has been added to your wallet.','ok',{title:'Deposit received'})}catch(e){}
+    loadHistory();
+   }
+  }catch(e){}
+ };
+ poller=setInterval(tick,6000);tick();
+}
+async function genManually(btn){
+ btn.disabled=true;btn.textContent='Setting up…';
+ try{await api('/api/user/virtual-account/create','POST',{gateway:'flutterwave'});await loadVa(true)}
+ catch(e){btn.disabled=false;btn.textContent='Try again';const m=document.getElementById('vaErr');if(m){m.textContent=e.message;m.style.display='block'}}
+}
+function needsManual(msg){
+ vaMessage('<div class="va-msg">'+esc(msg)+'</div><div id="vaErr" class="res bad" style="display:none"></div><button class="btn green block" id="vaGen">Get my account number</button>');
+ $('#vaGen').onclick=function(){genManually(this)};
+}
+async function loadVa(fresh){
+ const a=await (fresh?api('/api/user/virtual-account').catch(e=>({__err:e.message})):vaP);
+ await pmReady;
+ const plOn=!!(pm.paymentlink?pm.paymentlink.enabled!==false:true);
+ if(a.__err){
+  if(!shown)needsManual('We could not load your account number just now. Check your connection and tap the button to try again.');
+  return openOther(true);
+ }
+ if(a.available===false){hideVa();return openOther(true)}            // outside Nigeria: card / payment link only
+ if(a.globalEnabled===false){vaMessage('<div class="va-msg">Bank transfer is temporarily unavailable. Please use the card option below.</div>');return openOther(true)}
+ if(a.accountNumber&&a.disabledByAdmin){vaMessage('<div class="va-msg">Bank transfer is switched off for your account. Please use the card option below or contact support.</div>');return openOther(true)}
+ if(a.accountNumber){
+  shown=true;drawAcct(a);
+  try{localStorage.setItem(CK,JSON.stringify({who:who,accountNumber:a.accountNumber,bankName:a.bankName,accountName:a.accountName}))}catch(e){}
+  show('vaBalRow',true);$('#vaBal').textContent=fmtN(a.balance);
+  startPoll();return openOther(false);
+ }
+ if(a.pending){
+  if(!shown){setHtml('vaIntro','Setting up your personal account number… this only takes a few seconds.')}
+  if(retries++<8){setTimeout(()=>loadVa(true),4000);return openOther(false)}
+  return needsManual('Your account number is taking longer than usual to set up.');
+ }
+ if(a.autoCreate===false){return needsManual('Tap the button to get your personal account number.')}
+ needsManual(a.failed?'We could not create your account number right now. Tap the button to try again.':'Tap the button to get your personal account number.');
+ openOther(false);
+}
+/* ── Card / payment-link section (kept exactly as before, now tucked under the account details) ── */
+let mounted=false;
+async function openOther(expanded){
+ await pmReady;
+ const usd=pm.payCurrency==='USD',cur=usd?'$':'₦',min=usd?1:100;
+ const gws=pm.gateways||{};const pl=pm.paymentlink||{enabled:true};
+ const NAMES={flutterwave:'Flutterwave',paystack:'Paystack',korapay:'Kuropay'};
+ const SUB={flutterwave:'Card, bank transfer, USSD & more',paystack:'Card, bank & transfer',korapay:'Card & bank transfer'};
+ const avail=Object.keys(NAMES).filter(k=>gws[k]&&gws[k].available);
+ const vaVisible=vaCard.style.display!=='none'&&shown;
+ const body=$('#body');
+ if(!avail.length||pl.enabled===false){
+  if(vaVisible){other.style.display='none';return}        // account details work, nothing else to offer
+  const msg=(pl.enabled===false&&pl.disabledMessage)||Object.keys(gws).map(k=>gws[k].disabledMessage).find(Boolean)||'Online payment is currently unavailable.';
+  other.style.display='block';det.open=true;$('#moreSum').textContent='Fund your wallet';
+  body.innerHTML='<div class="alert">'+esc(msg)+'<br>To fund your account, please contact our support team on WhatsApp.</div><button class="btn green block" id="wa">💬&nbsp; Contact Us on WhatsApp</button>';
+  $('#wa').onclick=()=>{const n=(window.VAULT_LINKS&&VAULT_LINKS.wa)||'';if(!n){alert('Support WhatsApp is not set up yet.');return}
+   window.open(n+(n.includes('?')?'&':'?')+'text='+encodeURIComponent('Hello, I want to fund my Kent Social Hub account ('+user.email+').'),'_blank')};
+  return}
+ other.style.display='block';
+ if(expanded&&!shown){det.open=true;$('#moreSum').textContent='Fund your wallet'}
+ if(mounted)return;mounted=true;
+ let pick=avail.includes(pm.defaultGateway)?pm.defaultGateway:avail[0];
+ body.innerHTML='<label style="margin-top:4px">Choose payment method</label><div class="gws" id="gws"></div>'+
+  '<label>Amount to deposit ('+cur+')</label><div class="row"><span class="addon">'+cur+'</span><input id="amt" type="number" inputmode="decimal" placeholder="Enter amount"></div>'+
+  '<p class="muted" style="font-size:15px">Minimum deposit: '+cur+min.toLocaleString()+'. A small service fee is added at checkout.</p>'+
+  '<div id="err" class="res bad" style="display:none"></div><button class="btn green block" id="pay">Continue payment</button>';
+ const draw=()=>{$('#gws').innerHTML=avail.map(k=>'<button type="button" class="gw '+(k===pick?'on':'')+'" data-g="'+k+'"><span class="dot"></span><span><b>'+NAMES[k]+'</b><small>'+SUB[k]+'</small></span></button>').join('');
+  document.querySelectorAll('.gw').forEach(b=>b.onclick=()=>{pick=b.dataset.g;draw()})};
+ draw();
+ $('#pay').onclick=async()=>{const a=Number($('#amt').value||0),e=$('#err');e.style.display='none';
+  if(!a||a<min){e.textContent='Minimum deposit is '+cur+min.toLocaleString();e.style.display='block';return}
+  const ask=window.askConfirm?askConfirm('You will be taken to the secure '+NAMES[pick]+' page to complete your payment (card, bank transfer or USSD). Your wallet is credited automatically once payment is confirmed.',
+   {title:'Continue payment?',okText:'Continue payment',cancelText:'Cancel',rows:[['Payment method',NAMES[pick]],['Amount to deposit',cur+a.toLocaleString()],['Service fee','Added at checkout']]})
+   :Promise.resolve(confirm('Continue to '+NAMES[pick]+' to pay '+cur+a.toLocaleString()+'?'));
+  if(!(await ask))return;
+  const b=$('#pay');b.disabled=true;b.textContent='Opening '+NAMES[pick]+' payment page…';
+  try{const d=await api('/api/deposit/paymentlink/create','POST',{amount:a,gateway:pick});location.href=d.link}
+  catch(x){e.textContent=x.message;e.style.display='block';b.disabled=false;b.textContent='Continue payment'}};
+}
+
+/* ── Recent deposits ── */
+let histCard=null;
+async function loadHistory(){try{const rows=await api('/api/user/deposit-history');const host=document.querySelector('main#app');if(!host)return;
+ const lab={success:['Successful','#34D6A0'],pending:['Pending','#5FB4FF'],failed:['Not completed','#FF8A98']};
+ if(!histCard){histCard=document.createElement('div');histCard.className='card';host.appendChild(histCard)}
+ histCard.innerHTML='<h2>Recent deposits</h2>'+(!rows.length?'<p class="muted">No deposits yet.</p>':rows.map(r=>{const l=lab[r.status]||lab.pending;
+ return '<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid rgba(128,128,128,.25)"><span>'+esc(r.method)+'<br><small style="opacity:.65">'+new Date(r.createdAt).toLocaleString()+(r.ref?' · '+esc(r.ref):'')+'</small></span><span style="text-align:right"><b>₦'+Number(r.amount||0).toLocaleString()+'</b><br><small style="color:'+l[1]+'">'+l[0]+'</small></span></div>'}).join(''))}catch(e){}}
+
+loadHistory();
+await loadVa(false);
+})();
+})();</script>
 </body></html>
