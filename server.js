@@ -1412,6 +1412,8 @@ app.post('/api/auth/register', async (req, res) => {
  displayCurrency: isoCountry ? isoCountry.currency : 'NGN'
  });
  await user.save();
+ // Virtual account is issued right now, in the background, so it is already waiting on the Fund Naira page.
+ autoVAOnSignup(user, req);
  // Welcome email — never awaited so a slow mail provider can't stall signup.
  if (lvtCampaigns) lvtCampaigns.sendWelcomeEmail(user).catch(() => {});
  const token = lvtEngagement ? await lvtEngagement.issueToken(user, req) : jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '30d' });
@@ -1495,6 +1497,7 @@ app.post('/api/auth/google', async (req, res) => {
  if (!payload?.email) return res.status(400).json({ error: 'Could not verify Google account' });
  const { user, isNewUser } = await upsertGoogleUser(payload, agreedTerms, refCode, req);
  const token = await finalizeGoogleLogin(user, req);
+ if (isNewUser) autoVAOnSignup(user, req);
  res.json({ token, user: sanitizeUser(user), isNewUser });
  } catch (e) {
  console.error('Google auth error:', e.message);
@@ -1540,6 +1543,7 @@ app.get('/auth/google/callback', async (req, res) => {
  const agreedTerms = agreedTermsRaw === '1';
  const { user, isNewUser } = await upsertGoogleUser(payload, agreedTerms, refCode, req);
  const token = await finalizeGoogleLogin(user, req);
+ if (isNewUser) autoVAOnSignup(user, req);
  cleanupPendingGoogleLogins();
  const loginCode = crypto.randomBytes(24).toString('hex');
  pendingGoogleLogins.set(loginCode, { token, user: sanitizeUser(user), isNewUser, expiresAt: Date.now() + 2 * 60 * 1000 });
@@ -2904,6 +2908,7 @@ const VirtualAccountDeposit = mongoose.model('VirtualAccountDeposit', virtualAcc
 // people while others were fine. Now there is exactly one document, always.
 const virtualAccountSettingsSchema = new mongoose.Schema({
  globalEnabled: { type: Boolean, default: true },
+ autoCreate: { type: Boolean, default: true }, // give every new Nigerian customer a virtual account at signup (no button to press)
  updatedAt: { type: Date, default: Date.now }
 });
 const VirtualAccountSettings = mongoose.model('VirtualAccountSettings', virtualAccountSettingsSchema);
@@ -2923,21 +2928,22 @@ async function getVASettings() {
 }
 app.put('/api/admin/virtual-accounts/settings', adminAuth, async (req, res) => {
  try {
- const { globalEnabled } = req.body;
+ const { globalEnabled, autoCreate } = req.body || {};
  let s = await VirtualAccountSettings.findOne().sort({ _id: 1 });
  if (!s) s = new VirtualAccountSettings();
- s.globalEnabled = !!globalEnabled;
+ if (globalEnabled !== undefined) s.globalEnabled = !!globalEnabled;
+ if (autoCreate !== undefined) s.autoCreate = !!autoCreate;
  s.updatedAt = new Date();
  await s.save();
  await VirtualAccountSettings.deleteMany({ _id: { $ne: s._id } }).catch(() => {});
- console.log('[LVT] Admin set virtual accounts globalEnabled =', s.globalEnabled);
- res.json({ globalEnabled: s.globalEnabled });
+ console.log('[LVT] Admin set virtual accounts globalEnabled =', s.globalEnabled, 'autoCreate =', s.autoCreate !== false);
+ res.json({ globalEnabled: s.globalEnabled, autoCreate: s.autoCreate !== false });
  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.get('/api/admin/virtual-accounts/settings', adminAuth, async (req, res) => {
  try {
  const s = await getVASettings();
- res.json({ globalEnabled: s.globalEnabled });
+ res.json({ globalEnabled: s.globalEnabled, autoCreate: s.autoCreate !== false });
  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.get('/api/admin/virtual-accounts', adminAuth, async (req, res) => {
@@ -3097,6 +3103,98 @@ async function createPaystackVirtualAccountForUser(user) {
  if (!accountNumber) return { message: 'Your account is being set up — it will appear here in a moment.', pending: true, virtualAccount: user.paystackVirtualAccount };
  return { message: ' Virtual account created', virtualAccount: user.paystackVirtualAccount };
 }
+// ═══ AUTOMATIC VIRTUAL ACCOUNT (issued at signup — the customer never presses "generate") ═══
+// One shared entry point used by: sign-up (email + Google), the Fund Naira page (for older
+// customers who never got one) and the admin "generate for everyone missing one" button.
+// Safe to call any number of times: it is de-duplicated per customer, never creates a second
+// account, never re-enables an account the admin switched off, and backs off for 60 s after a
+// provider error so a Flutterwave outage cannot be hammered by page refreshes.
+const _vaEnsureInflight = new Map(); // userId -> Promise
+const _vaEnsureFailedAt = new Map(); // userId -> ms timestamp of the last failure
+const VA_ENSURE_COOLDOWN_MS = 60 * 1000;
+const _sleep = ms => new Promise(r => setTimeout(r, ms));
+async function pickVAGatewayForNewAccount() {
+ const gw = await getGatewayStates();
+ if (gw.flutterwave.enabled && process.env.FLW_V3_SECRET_KEY && process.env.FLW_PLATFORM_BVN) return 'flutterwave';
+ if (gw.paystack.available) return 'paystack';
+ return '';
+}
+// Returns { status } — created | exists | disabled | auto_off | cooldown | not_ng | no_gateway | failed | no_user
+function ensureVirtualAccountForUser(userId, req, opts) {
+ opts = opts || {};
+ const key = String(userId);
+ if (_vaEnsureInflight.has(key)) return _vaEnsureInflight.get(key);
+ const p = (async () => {
+  const user = await User.findById(userId);
+  if (!user) return { status: 'no_user' };
+  if (user.virtualAccount?.accountNumber || user.paystackVirtualAccount?.accountNumber) return { status: 'exists' };
+  const settings = await getVASettings();
+  if (!settings.globalEnabled) return { status: 'disabled' };
+  if (!opts.force && settings.autoCreate === false) return { status: 'auto_off' };
+  if (!opts.force && Date.now() - (_vaEnsureFailedAt.get(key) || 0) < VA_ENSURE_COOLDOWN_MS) return { status: 'cooldown' };
+  let country;
+  try { country = (await resolveVACountry(req || { headers: {}, ip: '' }, user)).code; } catch (e) { country = 'NG'; }
+  if (country !== 'NG') return { status: 'not_ng' };
+  const gateway = await pickVAGatewayForNewAccount();
+  if (!gateway) return { status: 'no_gateway' };
+  try {
+   if (gateway === 'paystack') await createPaystackVirtualAccountForUser(user);
+   else await createVirtualAccountForUser(user);
+   _vaEnsureFailedAt.delete(key);
+   console.log(`[VA-auto] ${opts.source || 'auto'}: virtual account ready for ${user.email} (${gateway})`);
+   return { status: 'created', gateway };
+  } catch (e) {
+   _vaEnsureFailedAt.set(key, Date.now());
+   const msg = e.response?.data?.message || e.message;
+   console.warn(`[VA-auto] ${opts.source || 'auto'}: could not create virtual account for ${user.email}: ${msg}`);
+   return { status: 'failed', error: msg };
+  }
+ })();
+ _vaEnsureInflight.set(key, p);
+ const clear = () => { if (_vaEnsureInflight.get(key) === p) _vaEnsureInflight.delete(key); };
+ p.then(clear, clear);
+ return p;
+}
+// Fire-and-forget at signup. Never delays or breaks registration; one automatic retry if the provider hiccuped.
+function autoVAOnSignup(user, req) {
+ if (!user || !user._id) return;
+ ensureVirtualAccountForUser(user._id, req, { source: 'signup' })
+  .then(r => { if (r && r.status === 'failed') setTimeout(() => ensureVirtualAccountForUser(user._id, null, { source: 'signup-retry', force: true }).catch(() => {}), 15000); })
+  .catch(e => console.warn('[VA-auto] signup hook error:', e.message));
+}
+const VA_NG_FILTER = { $or: [{ country: 'NG' }, { country: '' }, { country: { $exists: false } }] };
+const VA_MISSING_FILTER = { 'virtualAccount.accountNumber': { $in: ['', null] }, 'paystackVirtualAccount.accountNumber': { $in: ['', null] } };
+app.get('/api/admin/virtual-accounts/stats', adminAuth, async (req, res) => {
+ try {
+  const [eligible, missing, withAccount, disabled] = await Promise.all([
+   User.countDocuments(VA_NG_FILTER),
+   User.countDocuments({ $and: [VA_NG_FILTER, VA_MISSING_FILTER, { restricted: { $ne: true } }] }),
+   User.countDocuments({ $or: [{ 'virtualAccount.accountNumber': { $nin: ['', null] } }, { 'paystackVirtualAccount.accountNumber': { $nin: ['', null] } }] }),
+   User.countDocuments({ 'virtualAccount.accountNumber': { $nin: ['', null] }, 'virtualAccount.enabled': false })
+  ]);
+  res.json({ eligible, missing, withAccount, disabled });
+ } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// Gives an account to customers who signed up before auto-creation existed. Small batches so one
+// click never runs into a request timeout; press again until "remaining" reaches 0.
+app.post('/api/admin/virtual-accounts/create-missing', adminAuth, async (req, res) => {
+ try {
+  const limit = Math.min(Math.max(parseInt(req.body?.limit, 10) || 15, 1), 25);
+  const query = { $and: [VA_NG_FILTER, VA_MISSING_FILTER, { restricted: { $ne: true } }] };
+  const users = await User.find(query).sort({ createdAt: -1 }).limit(limit).select('_id email');
+  let created = 0, failed = 0, skipped = 0; let firstError = '';
+  for (const u of users) {
+   const r = await ensureVirtualAccountForUser(u._id, null, { source: 'admin-bulk', force: true });
+   if (r.status === 'created') created++;
+   else if (r.status === 'failed') { failed++; if (!firstError) firstError = r.error || ''; }
+   else if (r.status === 'disabled' || r.status === 'no_gateway') { return res.status(503).json({ error: r.status === 'disabled' ? 'Virtual accounts are switched off globally — turn them on first.' : 'No bank-transfer provider is ready. Check FLW_V3_SECRET_KEY and FLW_PLATFORM_BVN on the server.' }); }
+   else skipped++;
+   await _sleep(350);
+  }
+  const remaining = await User.countDocuments(query);
+  res.json({ tried: users.length, created, failed, skipped, remaining, firstError });
+ } catch (e) { res.status(500).json({ error: e.message }); }
+});
 // Paystack tells us (webhook) when an account that was still being assigned is ready.
 async function applyPaystackDvaAssigned(data) {
  const code = data?.customer?.customer_code;
@@ -3194,12 +3292,16 @@ async function reconcilePaystackVADeposits() {
 }
 app.get('/api/user/virtual-account', auth, async (req, res) => {
  try {
- const user = await User.findById(req.user._id).select('virtualAccount paystackVirtualAccount name balance country contactPhone');
+ let user = await User.findById(req.user._id).select('virtualAccount paystackVirtualAccount name balance country contactPhone');
  const settings = await getVASettings();
- const vaGw = req.query.gateway === 'paystack' ? 'paystack' : 'flutterwave';
+ const explicitGw = String(req.query.gateway || '').toLowerCase();
+ // No gateway asked for (the Fund Naira page) = show whichever account this customer actually has.
+ const pickGw = u => explicitGw === 'paystack' ? 'paystack' : explicitGw === 'flutterwave' ? 'flutterwave'
+  : ((!u.virtualAccount?.accountNumber && u.paystackVirtualAccount?.accountNumber) ? 'paystack' : 'flutterwave');
+ let vaGw = pickGw(user);
  const vaStates = await getGatewayStates();
- const va = (vaGw === 'paystack' ? user.paystackVirtualAccount : user.virtualAccount) || {};
- const gwOn = vaGw === 'paystack' ? vaStates.paystack.available : vaStates.flutterwave.enabled;
+ let va = (vaGw === 'paystack' ? user.paystackVirtualAccount : user.virtualAccount) || {};
+ const gwOnFor = g => g === 'paystack' ? vaStates.paystack.available : vaStates.flutterwave.enabled;
  // Nigeria-only rail. The country comes from the profile first and from the
  // caller's IP when the profile has none, so accounts created before the
  // country field existed are handled correctly too. Any non-Nigerian user —
@@ -3218,18 +3320,38 @@ app.get('/api/user/virtual-account', auth, async (req, res) => {
  globalEnabled: settings.globalEnabled
  });
  }
+ // Older customers (and anyone whose signup-time attempt failed) get their account the moment they
+ // open Fund Naira — no button. We wait a few seconds for the provider; if it is slower than that the
+ // page shows "setting up" and asks again, and the in-flight request is reused (never a duplicate).
+ let autoStatus = '';
+ if (!explicitGw && !va.accountNumber && settings.globalEnabled) {
+  const r = await Promise.race([
+   ensureVirtualAccountForUser(user._id, req, { source: 'deposit-page' }),
+   _sleep(9000).then(() => ({ status: 'pending' }))
+  ]);
+  autoStatus = r.status;
+  if (r.status === 'created') {
+   user = await User.findById(req.user._id).select('virtualAccount paystackVirtualAccount name balance country contactPhone');
+   vaGw = pickGw(user);
+   va = (vaGw === 'paystack' ? user.paystackVirtualAccount : user.virtualAccount) || {};
+  }
+ }
+ const hasAcct = !!va.accountNumber;
  res.json({
  available: true,
  enabled: !!(va.enabled && va.accountNumber),
+ disabledByAdmin: !!(hasAcct && !va.enabled),
  accountNumber: va.accountNumber || '',
  bankName: va.bankName || 'Wema Bank',
  accountName: va.accountName || user.name || '',
  userName: user.name || '',
  balance: user.balance || 0,
  createdAt: va.createdAt || null,
- globalEnabled: settings.globalEnabled && gwOn,
+ globalEnabled: settings.globalEnabled && gwOnFor(vaGw),
  gateway: vaGw,
- pending: !!(va.customerCode && !va.accountNumber)
+ autoCreate: settings.autoCreate !== false,
+ pending: !hasAcct && (autoStatus === 'pending' || autoStatus === 'cooldown' || !!(va.customerCode && !va.accountNumber)),
+ failed: !hasAcct && autoStatus === 'failed'
  });
  } catch (e) {
  // A failure here must never be mistaken for "maintenance". Report the error
