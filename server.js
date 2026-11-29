@@ -68,7 +68,9 @@ app.get('/healthz/db', async (req, res) => {
   });
 });
 // ── Kent Social Hub front end (only these pages exist) ─────────────────────
-const VAULT_PAGES = { '/': 'home', '/admin-logs': 'admin-logs', '/login': 'login', '/signin': 'login', '/register': 'register', '/signup': 'register',
+// /login, /signin, /register and /signup all serve the same landing page with the sign-in / sign-up popup open,
+// so a first-time visitor and someone who just logged out see exactly the same thing.
+const VAULT_PAGES = { '/': 'home', '/admin-logs': 'admin-logs', '/login': 'home', '/signin': 'home', '/register': 'home', '/signup': 'home',
   '/dashboard': 'dashboard', '/products': 'products', '/sms': 'sms', '/deposit': 'deposit', '/fund-crypto': 'fund-crypto',
   '/transactions': 'transactions', '/orders': 'orders', '/profile': 'profile', '/api-access': 'api-access' };
 Object.keys(VAULT_PAGES).forEach(route => app.get(route, (req, res) => {
@@ -1516,6 +1518,10 @@ function cleanupPendingGoogleLogins() {
  const now = Date.now();
  for (const [code, entry] of pendingGoogleLogins) if (entry.expiresAt < now) pendingGoogleLogins.delete(code);
 }
+app.get('/api/public/auth-config', (req, res) => {
+ res.set('Cache-Control', 'no-store');
+ res.json({ google: !!googleRedirectClient });
+});
 app.get('/auth/google', (req, res) => {
  if (!googleRedirectClient) return res.status(503).send('Google Sign-In is not configured on this server yet.');
  const agreedTerms = req.query.agreedTerms === '1' ? '1' : '0';
@@ -2781,15 +2787,21 @@ async function handleVaWebhookCredit(user, tx) {
      accountNumber: user.virtualAccount?.accountNumber || '',
      status: 'pending', rawPayload: tx, createdAt: new Date()
     } },
-   { upsert: true, new: true, rawResult: true }
+   { upsert: true, new: true, includeResultMetadata: true }
   );
-  claimedNew = !claim?.lastErrorObject?.updatedExisting;
-  claimId = claim?.value?._id;
+  // Mongoose 8 returns { value, lastErrorObject }; older versions with rawResult did too. Accept both shapes.
+  const claimDoc = (claim && claim.value !== undefined) ? claim.value : claim;
+  claimedNew = claim && claim.lastErrorObject ? !claim.lastErrorObject.updatedExisting : false;
+  claimId = claimDoc?._id || null;
  } catch (e) {
   if (e && e.code === 11000) { console.log(` DUPLICATE ${flwRef} — another worker already claimed it`); return { status: 'duplicate' }; }
   throw e; // real DB problem → webhook returns 500 → Flutterwave retries
  }
- if (!claimedNew) { console.log(` DUPLICATE ${flwRef} for ${user.email} — already recorded, skipping`); return { status: 'duplicate' }; }
+ if (!claimedNew) {
+  // Heal rows an earlier release left as "pending" even though the wallet WAS credited.
+  try { if (await Transaction.exists({ txRef: flwRef, type: 'deposit', status: 'success' })) await VirtualAccountDeposit.updateOne({ flwRef, status: 'pending' }, { $set: { status: 'success' } }); } catch (e) {}
+  console.log(` DUPLICATE ${flwRef} for ${user.email} — already recorded, skipping`); return { status: 'duplicate' };
+ }
 
  // ── INDEPENDENT VERIFICATION ───────────────────────────────────────────────
  let verified = false;
@@ -2805,13 +2817,13 @@ async function handleVaWebhookCredit(user, tx) {
   }
  } catch (ve) {
   // fail CLOSED: release the claim and let Flutterwave retry the webhook later
-  if (claimId) await VirtualAccountDeposit.deleteOne({ _id: claimId, status: 'pending' }).catch(() => {});
+  await VirtualAccountDeposit.deleteOne({ flwRef, status: 'pending' }).catch(() => {});
   console.warn(` Verify API unavailable (${ve.message}) — NOT crediting, webhook will be retried`);
   throw new Error('verification unavailable');
  }
  if (!verified) {
   // Release the claim so a later legitimate delivery can still be credited.
-  if (claimId) await VirtualAccountDeposit.deleteOne({ _id: claimId, status: 'pending' }).catch(() => {});
+  await VirtualAccountDeposit.deleteOne({ flwRef, status: 'pending' }).catch(() => {});
   console.warn(` ${flwRef} NOT credited — failed Flutterwave verification`);
   return { status: 'rejected' };
  }
@@ -2823,19 +2835,19 @@ async function handleVaWebhookCredit(user, tx) {
  try {
   await Transaction.create({
    userId: user._id, type: 'deposit', amount: creditAmount, txRef: flwRef,
-   description: `VA deposit — ₦${creditAmount.toLocaleString('en-NG')} credited (₦${receivedAmount.toLocaleString('en-NG')} received, ₦${fee} fee) via ${user.virtualAccount?.bankName || 'bank transfer'}`,
+   description: `Bank transfer · ₦${receivedAmount.toLocaleString('en-NG')} received, ₦${fee} fee`,
    status: 'success'
   });
  } catch (e) {
   if (e && e.code === 11000) {
    console.log(` ${flwRef} already has a wallet transaction — not crediting again`);
-   await VirtualAccountDeposit.updateOne({ _id: claimId }, { $set: { status: 'success' } }).catch(() => {});
+   await VirtualAccountDeposit.updateOne({ flwRef }, { $set: { status: 'success' } }).catch(() => {});
    return { status: 'duplicate' };
   }
   throw e;
  }
  const updated = await User.findByIdAndUpdate(user._id, { $inc: { balance: creditAmount } }, { new: true }).select('balance');
- await VirtualAccountDeposit.updateOne({ _id: claimId }, { $set: { status: 'success' } });
+ await VirtualAccountDeposit.updateOne({ flwRef }, { $set: { status: 'success' } });
  if (updated) {
   pushBalanceToUser(user._id, updated.balance, creditAmount);
   const vaDepMsg = `event: va_deposit\ndata: ${JSON.stringify({
@@ -3243,7 +3255,7 @@ async function handlePaystackVaCredit(user, tx) {
  try {
   await Transaction.create({
    userId: user._id, type: 'deposit', amount: creditAmount, txRef: key,
-   description: `VA deposit — ₦${creditAmount.toLocaleString('en-NG')} credited (₦${receivedAmount.toLocaleString('en-NG')} received, ₦${fee} fee) via ${user.paystackVirtualAccount?.bankName || 'Paystack bank transfer'}`,
+   description: `Bank transfer · ₦${receivedAmount.toLocaleString('en-NG')} received, ₦${fee} fee`,
    status: 'success'
   });
  } catch (e) {
