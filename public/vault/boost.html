@@ -1,0 +1,135 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boosting — Kent Social Hub</title><link rel="icon" href="/favicon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"><link rel="stylesheet" href="/vault/vault.css"><style>
+.tabs2{display:flex;background:var(--card2);border-radius:14px;padding:5px;margin:0 0 16px}
+.tabs2 button{flex:1;border:0;background:transparent;padding:12px 8px;border-radius:10px;font:700 16px Inter,system-ui,sans-serif;color:var(--muted);cursor:pointer}
+.tabs2 button.on{background:var(--accent);color:#fff;box-shadow:0 2px 10px rgba(26,100,230,.4)}
+.sinfo{background:var(--card2);border:1px solid var(--line2);border-radius:12px;padding:12px 14px;margin:12px 0;font-size:15px;line-height:1.55}
+.sinfo .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tag{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:#0B3327;color:#7BE8C0}.tag.no{background:#3A0F1B;color:#FFB3BE}
+.qbox{background:var(--card2);border:1px solid var(--line2);border-radius:12px;padding:6px 14px;margin:14px 0}
+.qrow{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:15px}.qrow:first-child{border-top:0}
+.qrow b{font-weight:700}.qrow.tot b{font-size:20px;color:#34D6A0}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.pills button{border:1px solid var(--line2);background:transparent;color:var(--text);border-radius:99px;padding:7px 14px;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+.pills button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.bo{padding:13px 0;border-top:1px solid var(--line)}.bo:first-child{border-top:0}
+.bo .t{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.bo .t b{font-size:15px;font-weight:600;min-width:0;word-break:break-word}
+.bo .lk{display:block;margin-top:4px;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bo .mt{margin-top:6px;font-size:14px;color:var(--muted)}
+.bo .act{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.sbtn{border:1px solid var(--line2);background:transparent;color:var(--text);border-radius:10px;padding:8px 14px;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}.sbtn.red{color:#FF8A98;border-color:#5A2230}
+.sbtn:disabled{opacity:.55;cursor:default}
+.res{padding:12px 14px;border-radius:10px;margin:10px 0;font-size:16px}.res.ok{background:rgba(34,197,94,.15)}.res.bad{background:rgba(239,68,68,.15)}
+</style></head><body><main id="app"><img class="bannerimg" decoding="async" fetchpriority="high" src="/img/kent-banner-1200.jpg" alt="Kent Social Hub" width="1200" height="675"><h1>Boosting</h1>
+<div class="tabs2"><button id="tNew" class="on">New order</button><button id="tOrd">My orders</button></div>
+<div id="pNew">
+ <div class="card" id="maint" style="display:none"><h2>Boosting</h2><p class="muted" id="maintMsg" style="font-size:16px;line-height:1.5"></p></div>
+ <div class="card" id="form"><h2>Order likes, followers &amp; views</h2><div id="fm" class="res" style="display:none"></div>
+  <label>1. Platform</label><select id="plat"><option value="">Loading…</option></select>
+  <label>2. Service</label><input id="sq" placeholder="Search service (e.g. followers)" style="margin-bottom:10px"><select id="svc" disabled><option value="">Choose a platform first</option></select>
+  <div id="sinfo" class="sinfo" style="display:none"></div>
+  <label>3. Link</label><input id="link" type="url" inputmode="url" placeholder="https://…  (profile or post link)" autocomplete="off">
+  <label>4. Quantity</label><input id="qty" type="number" inputmode="numeric" placeholder="Enter quantity" disabled><p class="muted" id="qhint" style="font-size:14px;margin:6px 0 0"></p>
+  <div id="quote" class="qbox" style="display:none"></div>
+  <br><button class="btn block" id="buy" disabled>🚀&nbsp; Place order</button>
+ </div>
+</div>
+<div id="pOrd" style="display:none"><div class="card"><h2>My boost orders</h2><div class="pills" id="pills"></div><div id="ords"><p class="muted">Loading…</p></div></div></div>
+</main><script src="/vault/vault.js"></script><script>(async()=>{const user=await initShell('Boosting',{title:'Boosting'});if(!user)return;
+let cat={services:[]},svc=null,orders=[],bucket='all',timer=null,qSeq=0,quote=null;
+const fmt=n=>Number(n||0).toLocaleString('en-NG');
+const say=(t,c)=>{const e=$('#fm');e.textContent=t;e.className='res '+c;e.style.display=t?'block':'none'};
+/* ── tabs ── */
+function tab(w){$('#tNew').classList.toggle('on',w==='new');$('#tOrd').classList.toggle('on',w==='ord');$('#pNew').style.display=w==='new'?'':'none';$('#pOrd').style.display=w==='ord'?'':'none';
+ if(w==='ord'){loadOrders();startPoll()}else stopPoll();try{history.replaceState(null,'',w==='ord'?'#orders':'#')}catch(e){}}
+$('#tNew').onclick=()=>tab('new');$('#tOrd').onclick=()=>tab('ord');
+
+/* ── catalogue ── */
+const platSel=$('#plat'),svcSel=$('#svc');
+function drawPlat(){const keep=platSel.value;const pl=cat.platforms&&cat.platforms.length?cat.platforms:[...new Set(cat.services.map(s=>s.platform))].sort();
+ platSel.innerHTML='<option value="">Select platform</option>'+pl.map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join('');if(keep&&pl.includes(keep))platSel.value=keep}
+function drawSvc(){const p=platSel.value,q=$('#sq').value.trim().toLowerCase(),keep=svcSel.value;
+ svcSel.disabled=!p;
+ if(!p){svcSel.innerHTML='<option value="">Choose a platform first</option>';return}
+ const v=cat.services.filter(s=>s.platform===p&&(!q||(s.name+' '+(s.category||'')).toLowerCase().includes(q)));
+ svcSel.innerHTML=v.length?'<option value="">Select service</option>'+v.map(s=>`<option value="${esc(s.id)}">${esc(s.name)} — ${naira(s.pricePer1000)}/1000</option>`).join(''):'<option value="">No service found</option>';
+ if(keep&&v.some(s=>s.id===keep))svcSel.value=keep}
+function pickSvc(){svc=cat.services.find(s=>s.id===svcSel.value)||null;quote=null;
+ const q=$('#qty');q.disabled=!svc;q.value='';$('#quote').style.display='none';$('#buy').disabled=true;say('','');
+ if(!svc){$('#sinfo').style.display='none';$('#qhint').textContent='';return}
+ $('#sinfo').style.display='block';
+ $('#sinfo').innerHTML=`<b>${esc(svc.name)}</b><br>From <b>${naira(svc.pricePer1000)}</b> per 1,000 · Min ${fmt(svc.min)} · Max ${fmt(svc.max)}<br><span class="muted">${esc(svc.deliveryTime||'')}</span>`+
+  (svc.description?`<div class="muted" style="margin-top:6px;font-size:14px;white-space:pre-line">${esc(String(svc.description).slice(0,300))}</div>`:'')+
+  `<div class="tags"><span class="tag ${svc.refill?'':'no'}">${svc.refill?'Refill available':'No refill'}</span><span class="tag ${svc.cancel?'':'no'}">${svc.cancel?'Can be cancelled':'No cancel'}</span></div>`;
+ $('#qhint').textContent=`Enter between ${fmt(svc.min)} and ${fmt(svc.max)}.`}
+platSel.onchange=()=>{$('#sq').value='';drawSvc();svcSel.value='';pickSvc()};
+$('#sq').oninput=drawSvc;svcSel.onchange=pickSvc;
+
+/* ── live price ── */
+let qT=null;
+function requote(){clearTimeout(qT);quote=null;$('#buy').disabled=true;
+ const n=Math.floor(Number($('#qty').value)||0);
+ if(!svc||!n){$('#quote').style.display='none';return}
+ if(n<svc.min||n>svc.max){$('#quote').style.display='block';$('#quote').innerHTML=`<div class="qrow"><span style="color:#FF8A98">Quantity must be between ${fmt(svc.min)} and ${fmt(svc.max)}</span></div>`;return}
+ qT=setTimeout(async()=>{const my=++qSeq;
+  try{const q=await api('/api/boost/quote','POST',{serviceId:svc.id,quantity:n});if(my!==qSeq)return;quote=q;
+   $('#quote').style.display='block';
+   $('#quote').innerHTML=`<div class="qrow"><span>Quantity</span><b>${fmt(q.quantity)}</b></div><div class="qrow"><span>Your wallet</span><b>${naira(q.balance)}</b></div><div class="qrow tot"><span>Total price</span><b>${naira(q.price)}</b></div>`+
+    (q.affordable?'':`<div class="qrow"><span style="color:#FF8A98">Not enough balance.</span><a href="/deposit" style="font-weight:700">Fund Naira</a></div>`);
+   $('#buy').disabled=!q.affordable}
+  catch(e){if(my!==qSeq)return;$('#quote').style.display='block';$('#quote').innerHTML=`<div class="qrow"><span style="color:#FF8A98">${esc(e.message)}</span></div>`}},350)}
+$('#qty').oninput=requote;
+
+/* ── place order ── */
+$('#buy').onclick=async()=>{
+ const link=$('#link').value.trim();
+ if(!/^https?:\/\/.+\..+/i.test(link)){say('Enter the full link to your profile or post, starting with https://','bad');$('#link').focus();return}
+ if(!svc||!quote)return;say('','');
+ const ok=await askConfirm('Your wallet will be charged now and the order starts right away.',{title:'Place this order?',okText:'Place order',cancelText:'Cancel',
+  rows:[['Service',svc.name],['Quantity',fmt(quote.quantity)],['Total',naira(quote.price)]]});
+ if(!ok)return;
+ const b=$('#buy');b.disabled=true;b.textContent='Placing order…';
+ try{const d=await api('/api/boost/order','POST',{serviceId:svc.id,link,quantity:quote.quantity});
+  try{if(window.notify)notify('Your boost order was placed.','ok',{title:'Order placed'})}catch(e){}
+  $('#link').value='';$('#qty').value='';$('#quote').style.display='none';quote=null;
+  tab('ord')}
+ catch(e){say(e.message,'bad')}
+ finally{b.textContent='🚀  Place order';b.disabled=!quote}};
+
+/* ── orders ── */
+const PILL={delivered:'success',pending:'pending',failed:'failed'};
+const LAB={all:'All',pending:'In progress',delivered:'Completed',failed:'Cancelled / failed'};
+function drawOrders(){
+ const cnt={all:orders.length,pending:0,delivered:0,failed:0};orders.forEach(o=>{if(cnt[o.bucket]!=null)cnt[o.bucket]++});
+ $('#pills').innerHTML=Object.keys(LAB).map(k=>`<button data-b="${k}" class="${bucket===k?'on':''}">${LAB[k]} (${cnt[k]})</button>`).join('');
+ document.querySelectorAll('#pills button').forEach(b=>b.onclick=()=>{bucket=b.dataset.b;drawOrders()});
+ const v=orders.filter(o=>bucket==='all'||o.bucket===bucket);
+ $('#ords').innerHTML=v.length?v.map(o=>{const sv=cat.services.find(s=>s.id===o.serviceId);
+  return `<div class="bo"><div class="t"><b>${esc(o.service)}</b><span class="pill ${PILL[o.bucket]||'pending'}">${esc(o.status)}</span></div>
+  <span class="lk">${esc(o.link)}</span>
+  <div class="mt">Qty ${fmt(o.quantity)} · ${naira(o.price)}${o.bucket==='pending'&&o.remains?` · ${fmt(o.delivered)} delivered`:''} · ${new Date(o.createdAt).toLocaleDateString(undefined,{day:'numeric',month:'short'})}</div>
+  ${o.refunded&&o.refundAmount?`<div class="mt" style="color:#34D6A0">Refunded ${naira(o.refundAmount)}</div>`:''}
+  <div class="act">${o.bucket==='delivered'&&sv&&sv.refill?`<button class="sbtn" data-a="refill" data-id="${esc(o.id)}">Refill</button>`:''}${o.canCancel?`<button class="sbtn red" data-a="cancel" data-id="${esc(o.id)}">Cancel</button>`:''}</div></div>`}).join(''):'<p class="muted" style="padding:14px 0">No orders here yet.</p>';
+ document.querySelectorAll('#ords .sbtn').forEach(b=>b.onclick=()=>act(b))}
+async function loadOrders(live){try{const d=await api(live?'/api/boost/orders-live':'/api/boost/orders');orders=d.orders||[];drawOrders()}catch(e){if(!orders.length)$('#ords').innerHTML='<p class="muted">'+esc(e.message)+'</p>'}}
+function startPoll(){stopPoll();timer=setInterval(()=>{if(document.hidden)return;if(orders.some(o=>o.bucket==='pending'))loadOrders(true)},15000)}
+function stopPoll(){if(timer){clearInterval(timer);timer=null}}
+async function act(btn){const id=btn.dataset.id;btn.disabled=true;
+ try{
+  if(btn.dataset.a==='refill'){await api('/api/boost/orders/'+id+'/refill','POST');try{notify('Refill requested.','ok')}catch(e){}}
+  else{const q=await api('/api/boost/orders/'+id+'/cancel-quote','POST');
+   const ok=await askConfirm('The order will stop where it is. You keep what was already delivered and the rest goes back to your wallet.',{title:'Cancel this order?',okText:'Cancel order',cancelText:'Keep it',
+    rows:[['Delivered so far',fmt(q.delivered)],['Refund to wallet',naira(q.refund)]]});
+   if(!ok){btn.disabled=false;return}
+   const d=await api('/api/boost/orders/'+id+'/cancel','POST');try{notify('Cancelled. '+naira(d.refund)+' returned to your wallet.','ok')}catch(e){}}
+  await loadOrders()}
+ catch(e){try{notify(e.message,'err')}catch(x){alert(e.message)}btn.disabled=false}}
+
+/* ── start ── */
+try{const d=await api('/api/boost/services');
+ if(d.enabled===false||d.maintenance){$('#form').style.display='none';$('#maint').style.display='block';$('#maintMsg').textContent=d.message||'Boosting is under maintenance right now. Please check back shortly.'}
+ else if(!d.services||!d.services.length){$('#form').style.display='none';$('#maint').style.display='block';$('#maintMsg').textContent=d.message||'Boosting services are loading. Please refresh in a moment.'}
+ else{cat=d;drawPlat()}}
+catch(e){$('#form').style.display='none';$('#maint').style.display='block';$('#maintMsg').textContent=e.message}
+if(location.hash==='#orders')tab('ord');
+})();</script></body></html>

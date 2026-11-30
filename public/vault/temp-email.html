@@ -1,0 +1,95 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Temp Email — Kent Social Hub</title><link rel="icon" href="/favicon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"><link rel="stylesheet" href="/vault/vault.css"><style>
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{display:inline-block;width:16px;height:16px;border:3px solid rgba(128,128,128,.35);border-top-color:#2DC8FF;border-radius:50%;animation:spin .8s linear infinite;vertical-align:-3px;margin-right:8px}
+.tabs2{display:flex;background:var(--card2);border-radius:14px;padding:5px;margin:0 0 14px}
+.tabs2 button{flex:1;border:0;background:transparent;padding:11px 8px;border-radius:10px;font:700 15px Inter,system-ui,sans-serif;color:var(--muted);cursor:pointer}
+.tabs2 button.on{background:var(--accent);color:#fff;box-shadow:0 2px 10px rgba(26,100,230,.4)}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;margin:0 0 8px;padding:13px 14px;border:2px solid #2A4590;border-radius:12px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.opt:hover{border-color:#5FB4FF}.opt small{display:block;opacity:.7;font-size:13px;margin-top:2px}.opt[disabled]{opacity:.45;cursor:default}
+.opt b.pr{white-space:nowrap}
+.mail{background:var(--card2);border:1px solid var(--line2);border-radius:14px;padding:14px 16px;margin:12px 0}
+.mail .addr{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:18px;font-weight:700;word-break:break-all}
+.mail .code{font-size:30px;letter-spacing:4px;font-weight:800;color:#34D6A0;margin:10px 0 2px;font-variant-numeric:tabular-nums}
+.mail small{color:var(--muted)}
+.cp{flex:none;border:1px solid var(--line2);background:transparent;color:var(--text);border-radius:10px;padding:7px 13px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}.cp.done{background:#0B3327;color:#7BE8C0;border-color:#0B3327}
+.sbtn{border:1px solid var(--line2);background:transparent;color:var(--text);border-radius:10px;padding:8px 14px;font:600 14px Inter,system-ui,sans-serif;cursor:pointer;margin-top:10px;margin-right:8px}.sbtn.red{color:#FF8A98;border-color:#5A2230}.sbtn:disabled{opacity:.55}
+.res{padding:12px 14px;border-radius:10px;margin:10px 0;font-size:16px}.res.ok{background:rgba(34,197,94,.15)}.res.bad{background:rgba(239,68,68,.15)}
+</style></head><body><main id="app"><img class="bannerimg" decoding="async" fetchpriority="high" src="/img/kent-banner-1200.jpg" alt="Kent Social Hub" width="1200" height="675"><h1>Temp Email</h1>
+<div class="card" id="off" style="display:none"><h2>Temp Email</h2><p class="muted" id="offMsg" style="font-size:16px"></p></div>
+<div class="card" id="buyCard"><h2>Get a temporary email</h2>
+ <p class="muted" style="font-size:15px;line-height:1.5;margin:0 0 12px">Use it to sign up on a website and receive the verification code here. If no code arrives, the order is cancelled and your money is returned.</p>
+ <div id="bm" class="res" style="display:none"></div>
+ <div class="tabs2"><button id="m1" class="on">By mail domain</button><button id="m2">By website</button></div>
+ <div id="s1"><label>Mail domain</label><select id="dom"><option value="">Loading…</option></select></div>
+ <div id="s2" style="display:none"><label>Website you are signing up on</label><input id="site" placeholder="e.g. telegram.com" list="sites" autocomplete="off"><datalist id="sites"></datalist></div>
+ <label style="margin-top:14px">Choose one</label><div id="list" class="muted" style="font-size:16px">Choose a mail domain first.</div>
+</div>
+<div id="cur"></div>
+<div class="card"><h2>My emails</h2><div id="hist"><p class="muted">Loading…</p></div></div>
+</main><script src="/vault/vault.js"></script><script>(async()=>{const user=await initShell('Temp Email',{title:'Temp Email'});if(!user)return;
+let mode=1,opts={domains1:[],sites:[]},seq=0,pollT=null;const watching=new Set();
+const say=(t,c)=>{const e=$('#bm');e.textContent=t;e.className='res '+c;e.style.display=t?'block':'none'};
+const ref=()=>(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2)).replace(/[^a-zA-Z0-9-]/g,'');
+function copy(t,btn){const done=()=>{btn.textContent='Copied';btn.classList.add('done');setTimeout(()=>{btn.textContent='Copy';btn.classList.remove('done')},1500)};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,()=>{});else{try{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();done()}catch(e){}}}
+function mode_(m){mode=m;$('#m1').classList.toggle('on',m===1);$('#m2').classList.toggle('on',m===2);$('#s1').style.display=m===1?'':'none';$('#s2').style.display=m===2?'':'none';
+ $('#list').className='muted';$('#list').textContent=m===1?'Choose a mail domain first.':'Type the website, then choose one.';if(m===1&&$('#dom').value)loadList();if(m===2&&$('#site').value.trim())loadList()}
+$('#m1').onclick=()=>mode_(1);$('#m2').onclick=()=>mode_(2);
+
+async function loadList(){
+ const my=++seq;const L=$('#list');L.className='muted';L.innerHTML='<span class="spin"></span>Loading options…';
+ const q=mode===1?'server=1&domain='+encodeURIComponent($('#dom').value):'server=2&site='+encodeURIComponent($('#site').value.trim().toLowerCase());
+ if(mode===1&&!$('#dom').value){L.textContent='Choose a mail domain first.';return}
+ if(mode===2&&!$('#site').value.trim()){L.textContent='Type the website, then choose one.';return}
+ try{const items=await api('/api/temp-email/services?'+q);if(my!==seq)return;
+  if(!items.length){L.textContent='Nothing is available for this choice right now. Try another.';return}
+  L.className='';L.innerHTML=items.map((x,i)=>`<button type="button" class="opt" data-i="${i}" ${x.count>0?'':'disabled'}><span>${esc(x.name)}<small>${x.count>0?esc(String(x.count))+' available':'Out of stock'}</small></span><b class="pr">${naira(x.price)}</b></button>`).join('');
+  L.querySelectorAll('.opt').forEach(b=>b.onclick=()=>buy(items[Number(b.dataset.i)]))}
+ catch(e){if(my!==seq)return;L.className='muted';L.textContent=e.message}}
+$('#dom').onchange=loadList;let st=null;$('#site').oninput=()=>{clearTimeout(st);st=setTimeout(loadList,500)};
+
+async function buy(item){
+ say('','');
+ const ok=await askConfirm('Your wallet will be charged now. If no code arrives, it is refunded automatically.',{title:'Buy this email?',okText:'Buy email',cancelText:'Cancel',
+  rows:[[mode===1?'Service':'Domain',item.name],['Price',naira(item.price)]]});
+ if(!ok)return;
+ const body=mode===1?{server:1,serviceId:item.id,domain:$('#dom').value,clientRef:ref()}:{server:2,domain:item.id,site:$('#site').value.trim().toLowerCase(),clientRef:ref()};
+ try{const d=await api('/api/temp-email/buy','POST',body);
+  if(d.pending&&!d.order){say(d.message||'Your purchase is being verified. Check My emails shortly.','ok');loadHist();return}
+  showCur(d.order);watch(d.order.id);loadHist();try{notify('Email ready. Use it now and the code will appear here.','ok')}catch(e){}}
+ catch(e){say(e.message,'bad')}}
+
+/* current order card */
+function mailHtml(o,big){
+ const wait=!o.code&&['active','pending'].includes(o.status);
+ return `<div class="mail" data-id="${esc(o.id)}">
+  <div class="addr"><span>${esc(o.email||'Setting up…')}</span>${o.email?`<button class="cp" data-c="${esc(o.email)}">Copy</button>`:''}</div>
+  <small>${esc(o.service||'')} · ${naira(o.price)}</small>
+  ${o.code?`<div class="code">${esc(o.code)}</div><small>Your verification code</small> <button class="cp" data-c="${esc(o.code)}" style="margin-left:8px">Copy</button>`
+   :wait?`<div style="margin-top:12px"><span class="spin"></span>Waiting for the code… use this email on the website now.</div>`
+   :`<div style="margin-top:10px;color:${o.status==='cancelled'||o.status==='refunded'?'#34D6A0':'#FF8A98'}">${o.status==='cancelled'||o.status==='refunded'?'Cancelled — refunded to your wallet':esc(o.status==='review'?'Being checked — please do not buy again':o.status)}</div>`}
+  <div>${wait?`<button class="sbtn" data-a="check">Check for code</button>`:''}${o.canCancel?`<button class="sbtn red" data-a="cancel">Cancel &amp; refund</button>`:''}</div></div>`}
+function wire(root){
+ root.querySelectorAll('.cp').forEach(b=>b.onclick=()=>copy(b.dataset.c,b));
+ root.querySelectorAll('.sbtn').forEach(b=>b.onclick=async()=>{const id=b.closest('.mail').dataset.id;b.disabled=true;
+  try{if(b.dataset.a==='check'){const d=await api('/api/temp-email/code/'+id);upd(d.order)}
+   else{const ok=await askConfirm('The email will be cancelled and your wallet refunded.',{title:'Cancel this email?',okText:'Cancel & refund',cancelText:'Keep it'});if(!ok){b.disabled=false;return}
+    const d=await api('/api/temp-email/cancel/'+id,'POST');upd(d.order);try{notify('Cancelled and refunded.','ok')}catch(e){}}}
+  catch(e){try{notify(e.message,'err')}catch(x){alert(e.message)}b.disabled=false}})}
+function showCur(o){$('#cur').innerHTML='<div class="card"><h2>Your new email</h2>'+mailHtml(o)+'</div>';wire($('#cur'))}
+function upd(o){if(!o)return;const cur=$('#cur .mail');if(cur&&cur.dataset.id===o.id)showCur(o);loadHist();if(o.code||!['active','pending'].includes(o.status))watching.delete(o.id)}
+function watch(id){watching.add(id);if(pollT)return;pollT=setInterval(async()=>{if(document.hidden)return;if(!watching.size){clearInterval(pollT);pollT=null;return}
+ for(const w of [...watching]){try{const d=await api('/api/temp-email/code/'+w);upd(d.order)}catch(e){}}},6000)}
+
+async function loadHist(){try{const rows=await api('/api/temp-email/orders');
+ $('#hist').innerHTML=rows.length?rows.map(o=>mailHtml(o)).join(''):'<p class="muted">No emails yet.</p>';wire($('#hist'));
+ rows.forEach(o=>{if(!o.code&&['active','pending'].includes(o.status))watch(o.id)})}
+ catch(e){$('#hist').innerHTML='<p class="muted">'+esc(e.message)+'</p>'}}
+
+try{opts=await api('/api/temp-email/options');
+ $('#dom').innerHTML='<option value="">Select mail domain</option>'+(opts.domains1||[]).map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join('');
+ $('#sites').innerHTML=(opts.sites||[]).map(d=>`<option value="${esc(d)}">`).join('');
+ if((opts.domains1||[]).length===1){$('#dom').value=opts.domains1[0];loadList()}}
+catch(e){$('#buyCard').style.display='none';$('#off').style.display='block';$('#offMsg').textContent=e.message}
+loadHist();
+})();</script></body></html>

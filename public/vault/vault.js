@@ -20,7 +20,7 @@ W.api=async(url,method,body)=>{
 };
 let BRAND={name:'Kent Social Hub'};
 const NAV=[
- ['Dashboard','/dashboard','▦'],['Products','/products','🛒'],['Categories',null,'☰','cats'],['SMS Numbers','/sms','📞'],
+ ['Dashboard','/dashboard','▦'],['Products','/products','🛒'],['Categories',null,'☰','cats'],['SMS Numbers','/sms','📞'],['Boosting','/boost','🚀'],['Temp Email','/temp-email','✉'],
  ['Wallet',null,'👛','wallet'],['Orders','/orders','↺'],['Account','/profile','◉'],['API','/api-access','🔑']];
 W.logoHtml=()=>`<a class="logo" href="/dashboard"><img src="/vault/vault-logo.png" alt=""><span class="lname">Kent <em>Social Hub</em></span></a>`;
 W.initShell=async function(active,opts){
