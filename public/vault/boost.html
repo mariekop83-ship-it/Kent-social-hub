@@ -20,13 +20,19 @@
 .sbtn{border:1px solid var(--line2);background:transparent;color:var(--text);border-radius:10px;padding:8px 14px;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}.sbtn.red{color:#FF8A98;border-color:#5A2230}
 .sbtn:disabled{opacity:.55;cursor:default}
 .res{padding:12px 14px;border-radius:10px;margin:10px 0;font-size:16px}.res.ok{background:rgba(34,197,94,.15)}.res.bad{background:rgba(239,68,68,.15)}
+.sres{display:none;margin:0 0 12px;border:1px solid var(--line2);border-radius:12px;background:var(--card2);max-height:340px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.sres-item{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:12px 14px;border:0;border-top:1px solid var(--line);background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.sres-item:first-child{border-top:0}.sres-item:hover,.sres-item:focus-visible{background:#12306B;outline:none}
+.sres-item b{display:block;font-size:15px;font-weight:600;word-break:break-word}.sres-item small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.sres-item .sp{flex:none;font-size:13px;color:var(--ok);font-weight:700;white-space:nowrap}
+.sres-empty{padding:12px 14px;color:var(--muted);font-size:14px}
 </style></head><body><main id="app"><img class="bannerimg" decoding="async" fetchpriority="high" src="/img/kent-banner-1200.jpg" alt="Kent Social Hub" width="1200" height="675"><h1>Boosting</h1>
 <div class="tabs2"><button id="tNew" class="on">New order</button><button id="tOrd">My orders</button></div>
 <div id="pNew">
  <div class="card" id="maint" style="display:none"><h2>Boosting</h2><p class="muted" id="maintMsg" style="font-size:16px;line-height:1.5"></p></div>
  <div class="card" id="form"><h2>Order likes, followers &amp; views</h2><div id="fm" class="res" style="display:none"></div>
   <label>1. Platform</label><select id="plat"><option value="">Loading…</option></select>
-  <label>2. Service</label><input id="sq" placeholder="Search service (e.g. followers)" style="margin-bottom:10px"><select id="svc" disabled><option value="">Choose a platform first</option></select>
+  <label>2. Service</label><p class="muted" style="font-size:14px;margin:0 0 8px">Search any service by name (for example "Facebook page followers"), or browse the platform you chose.</p><input id="sq" placeholder="Search by name, e.g. Facebook page followers" autocomplete="off" style="margin-bottom:10px"><div id="sres" class="sres"></div><select id="svc" disabled><option value="">Choose a platform first</option></select>
   <div id="sinfo" class="sinfo" style="display:none"></div>
   <label>3. Link</label><input id="link" type="url" inputmode="url" placeholder="https://…  (profile or post link)" autocomplete="off">
   <label>4. Quantity</label><input id="qty" type="number" inputmode="numeric" placeholder="Enter quantity" disabled><p class="muted" id="qhint" style="font-size:14px;margin:6px 0 0"></p>
@@ -35,7 +41,7 @@
  </div>
 </div>
 <div id="pOrd" style="display:none"><div class="card"><h2>My boost orders</h2><div class="pills" id="pills"></div><div id="ords"><p class="muted">Loading…</p></div></div></div>
-</main><script src="/vault/vault.js"></script><script>(async()=>{const user=await initShell('Boosting',{title:'Boosting'});if(!user)return;
+</main><script src="/vault/vault.js"></script><script src="/js/vault-select-sheet.js"></script><script>(async()=>{const user=await initShell('Boosting',{title:'Boosting'});if(!user)return;
 let cat={services:[]},svc=null,orders=[],bucket='all',timer=null,qSeq=0,quote=null;
 const fmt=n=>Number(n||0).toLocaleString('en-NG');
 const say=(t,c)=>{const e=$('#fm');e.textContent=t;e.className='res '+c;e.style.display=t?'block':'none'};
@@ -47,11 +53,12 @@ $('#tNew').onclick=()=>tab('new');$('#tOrd').onclick=()=>tab('ord');
 /* ── catalogue ── */
 const platSel=$('#plat'),svcSel=$('#svc');
 function drawPlat(){const keep=platSel.value;const pl=cat.platforms&&cat.platforms.length?cat.platforms:[...new Set(cat.services.map(s=>s.platform))].sort();
- platSel.innerHTML='<option value="">Select platform</option>'+pl.map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join('');if(keep&&pl.includes(keep))platSel.value=keep}
-function drawSvc(){const p=platSel.value,q=$('#sq').value.trim().toLowerCase(),keep=svcSel.value;
+ const cnt={};cat.services.forEach(s=>{cnt[s.platform]=(cnt[s.platform]||0)+1});
+ platSel.innerHTML='<option value="">Select platform</option>'+pl.map(p=>`<option value="${esc(p)}">${esc(p)}${cnt[p]?' ('+cnt[p]+')':''}</option>`).join('');if(keep&&pl.includes(keep))platSel.value=keep}
+function drawSvc(){const p=platSel.value,keep=svcSel.value;
  svcSel.disabled=!p;
  if(!p){svcSel.innerHTML='<option value="">Choose a platform first</option>';return}
- const v=cat.services.filter(s=>s.platform===p&&(!q||(s.name+' '+(s.category||'')).toLowerCase().includes(q)));
+ const v=cat.services.filter(s=>s.platform===p);
  svcSel.innerHTML=v.length?'<option value="">Select service</option>'+v.map(s=>`<option value="${esc(s.id)}">${esc(s.name)} — ${naira(s.pricePer1000)}/1000</option>`).join(''):'<option value="">No service found</option>';
  if(keep&&v.some(s=>s.id===keep))svcSel.value=keep}
 function pickSvc(){svc=cat.services.find(s=>s.id===svcSel.value)||null;quote=null;
@@ -62,8 +69,24 @@ function pickSvc(){svc=cat.services.find(s=>s.id===svcSel.value)||null;quote=nul
   (svc.description?`<div class="muted" style="margin-top:6px;font-size:14px;white-space:pre-line">${esc(String(svc.description).slice(0,300))}</div>`:'')+
   `<div class="tags"><span class="tag ${svc.refill?'':'no'}">${svc.refill?'Refill available':'No refill'}</span><span class="tag ${svc.cancel?'':'no'}">${svc.cancel?'Can be cancelled':'No cancel'}</span></div>`;
  $('#qhint').textContent=`Enter between ${fmt(svc.min)} and ${fmt(svc.max)}.`}
-platSel.onchange=()=>{$('#sq').value='';drawSvc();svcSel.value='';pickSvc()};
-$('#sq').oninput=drawSvc;svcSel.onchange=pickSvc;
+platSel.onchange=()=>{$('#sq').value='';drawResults();drawSvc();svcSel.value='';pickSvc()};
+/* global search across every service (name, category, platform); tapping a result selects its platform and service */
+const sres=$('#sres');
+function drawResults(){const q=$('#sq').value.trim().toLowerCase();
+ if(!q){sres.style.display='none';sres.innerHTML='';return}
+ const terms=q.split(/\s+/).filter(Boolean);
+ const hit=cat.services.filter(s=>{const h=(s.name+' '+(s.category||'')+' '+s.platform).toLowerCase();return terms.every(t=>h.includes(t))});
+ const shown=hit.slice(0,40);
+ sres.style.display='block';
+ sres.innerHTML=shown.length?shown.map(s=>`<button type="button" class="sres-item" data-id="${esc(s.id)}"><span><b>${esc(s.name)}</b><small>${esc(s.platform)}${s.category?' · '+esc(s.category):''}</small></span><span class="sp">${naira(s.pricePer1000)}/1000</span></button>`).join('')+(hit.length>40?`<div class="sres-empty">Showing 40 of ${fmt(hit.length)}. Type more to narrow it down.</div>`:''):'<div class="sres-empty">No service matches that name. Try a shorter word, or choose a platform in step 1.</div>';
+ sres.querySelectorAll('.sres-item').forEach(b=>b.onclick=()=>pickFromSearch(b.dataset.id));
+}
+function pickFromSearch(id){const s=cat.services.find(x=>String(x.id)===String(id));if(!s)return;
+ $('#sq').value='';drawResults();
+ platSel.value=s.platform;drawSvc();svcSel.value=s.id;pickSvc();
+ try{$('#sinfo').scrollIntoView({behavior:'smooth',block:'center'})}catch(e){}
+}
+$('#sq').oninput=drawResults;svcSel.onchange=pickSvc;
 
 /* ── live price ── */
 let qT=null;

@@ -21,32 +21,39 @@
  <div id="bm" class="res" style="display:none"></div>
  <div class="tabs2"><button id="m1" class="on">By mail domain</button><button id="m2">By website</button></div>
  <div id="s1"><label>Mail domain</label><select id="dom"><option value="">Loading…</option></select></div>
- <div id="s2" style="display:none"><label>Website you are signing up on</label><input id="site" placeholder="e.g. telegram.com" list="sites" autocomplete="off"><datalist id="sites"></datalist></div>
+ <div id="s2" style="display:none"><label>Website you are signing up on</label><input id="site" placeholder="Tap to choose a website" readonly autocomplete="off" aria-haspopup="dialog"></div>
  <label style="margin-top:14px">Choose one</label><div id="list" class="muted" style="font-size:16px">Choose a mail domain first.</div>
 </div>
 <div id="cur"></div>
 <div class="card"><h2>My emails</h2><div id="hist"><p class="muted">Loading…</p></div></div>
-</main><script src="/vault/vault.js"></script><script>(async()=>{const user=await initShell('Temp Email',{title:'Temp Email'});if(!user)return;
+</main><script src="/vault/vault.js"></script><script src="/js/vault-select-sheet.js"></script><script>(async()=>{const user=await initShell('Temp Email',{title:'Temp Email'});if(!user)return;
 let mode=1,opts={domains1:[],sites:[]},seq=0,pollT=null;const watching=new Set();
 const say=(t,c)=>{const e=$('#bm');e.textContent=t;e.className='res '+c;e.style.display=t?'block':'none'};
 const ref=()=>(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2)).replace(/[^a-zA-Z0-9-]/g,'');
 function copy(t,btn){const done=()=>{btn.textContent='Copied';btn.classList.add('done');setTimeout(()=>{btn.textContent='Copy';btn.classList.remove('done')},1500)};
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,()=>{});else{try{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();done()}catch(e){}}}
 function mode_(m){mode=m;$('#m1').classList.toggle('on',m===1);$('#m2').classList.toggle('on',m===2);$('#s1').style.display=m===1?'':'none';$('#s2').style.display=m===2?'':'none';
- $('#list').className='muted';$('#list').textContent=m===1?'Choose a mail domain first.':'Type the website, then choose one.';if(m===1&&$('#dom').value)loadList();if(m===2&&$('#site').value.trim())loadList()}
+ $('#list').className='muted';$('#list').textContent=m===1?'Choose a mail domain first.':'Tap the website box and choose one.';if(m===1&&$('#dom').value)loadList();if(m===2&&$('#site').value.trim())loadList()}
 $('#m1').onclick=()=>mode_(1);$('#m2').onclick=()=>mode_(2);
 
 async function loadList(){
  const my=++seq;const L=$('#list');L.className='muted';L.innerHTML='<span class="spin"></span>Loading options…';
  const q=mode===1?'server=1&domain='+encodeURIComponent($('#dom').value):'server=2&site='+encodeURIComponent($('#site').value.trim().toLowerCase());
  if(mode===1&&!$('#dom').value){L.textContent='Choose a mail domain first.';return}
- if(mode===2&&!$('#site').value.trim()){L.textContent='Type the website, then choose one.';return}
+ if(mode===2&&!$('#site').value.trim()){L.textContent='Tap the website box and choose one.';return}
  try{const items=await api('/api/temp-email/services?'+q);if(my!==seq)return;
   if(!items.length){L.textContent='Nothing is available for this choice right now. Try another.';return}
   L.className='';L.innerHTML=items.map((x,i)=>`<button type="button" class="opt" data-i="${i}" ${x.count>0?'':'disabled'}><span>${esc(x.name)}<small>${x.count>0?esc(String(x.count))+' available':'Out of stock'}</small></span><b class="pr">${naira(x.price)}</b></button>`).join('');
   L.querySelectorAll('.opt').forEach(b=>b.onclick=()=>buy(items[Number(b.dataset.i)]))}
  catch(e){if(my!==seq)return;L.className='muted';L.textContent=e.message}}
 $('#dom').onchange=loadList;let st=null;$('#site').oninput=()=>{clearTimeout(st);st=setTimeout(loadList,500)};
+/* website picker: full preset list on tap; the sheet also accepts a typed domain */
+const SITE_DEFAULTS=['telegram.com','facebook.com','instagram.com','google.com','twitter.com','tiktok.com','whatsapp.com','discord.com'];
+const SITE_NAMES={'telegram.com':'Telegram','facebook.com':'Facebook','instagram.com':'Instagram','google.com':'Google / Gmail','gmail.com':'Gmail','twitter.com':'X (Twitter)','x.com':'X (Twitter)','tiktok.com':'TikTok','whatsapp.com':'WhatsApp','discord.com':'Discord','snapchat.com':'Snapchat','linkedin.com':'LinkedIn','youtube.com':'YouTube'};
+function siteItems(){const list=(opts.sites&&opts.sites.length)?opts.sites:SITE_DEFAULTS;return [...new Set(list.map(s=>String(s).toLowerCase().trim()).filter(Boolean))].map(s=>({value:s,label:s,sub:SITE_NAMES[s]||'Website'}))}
+function openSites(){VaultSheet.pick({title:'Choose a website',placeholder:'Search or type a website…',foot:'Pick a website, or type your own (e.g. example.com)',allowCustom:true,value:$('#site').value.trim().toLowerCase(),items:siteItems(),
+ onPick:it=>{$('#site').value=it.value;$('#site').dispatchEvent(new Event('input',{bubbles:true}))}})}
+$('#site').onclick=openSites;
 
 async function buy(item){
  say('','');
@@ -88,7 +95,6 @@ async function loadHist(){try{const rows=await api('/api/temp-email/orders');
 
 try{opts=await api('/api/temp-email/options');
  $('#dom').innerHTML='<option value="">Select mail domain</option>'+(opts.domains1||[]).map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join('');
- $('#sites').innerHTML=(opts.sites||[]).map(d=>`<option value="${esc(d)}">`).join('');
  if((opts.domains1||[]).length===1){$('#dom').value=opts.domains1[0];loadList()}}
 catch(e){$('#buyCard').style.display='none';$('#off').style.display='block';$('#offMsg').textContent=e.message}
 loadHist();

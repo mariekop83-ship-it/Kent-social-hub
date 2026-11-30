@@ -21,7 +21,7 @@
 <div id="sum" class="card" style="display:none;margin:14px 0 0"></div>
 <br><button class="btn block" id="buy" disabled>🛒&nbsp; Confirm &amp; Buy Number</button></div>
 <div id="active"></div>
-<div class="card"><h2>Orders</h2><div id="ords"></div></div></main><script src="/vault/vault.js"></script><script>(async()=>{const user=await initShell('SMS Numbers',{title:'SMS Numbers'});if(!user)return;let svcs=[],ctys=[],pool=null,seq=0;
+<div class="card"><h2>Orders</h2><div id="ords"></div></div></main><script src="/vault/vault.js"></script><script src="/js/vault-select-sheet.js"></script><script>(async()=>{const user=await initShell('SMS Numbers',{title:'SMS Numbers'});if(!user)return;let svcs=[],ctys=[],pool=null,seq=0;
 const optList=(list,ph)=>`<option value="">${ph}</option>`+list.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
 function drawCty(){const q=$('#cq').value.trim().toLowerCase(),keep=$('#country').value;const v=ctys.filter(c=>!q||c.name.toLowerCase().includes(q));
  $('#country').innerHTML=v.length?optList(v,'Select country'):'<option value="">No country found</option>';if(keep&&v.some(c=>c.id===keep))$('#country').value=keep}
