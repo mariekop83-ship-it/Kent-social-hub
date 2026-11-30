@@ -479,6 +479,7 @@ tr:hover td{background:rgba(255,255,255,.035)}
               <input id="al_newcat" maxlength="60" placeholder="Type the new category name" style="display:none;margin-top:10px"/></div>
           </div>
           <div class="fg"><label for="al_desc">Description</label><textarea id="al_desc" rows="3" placeholder="What the buyer gets, any rules or tips"></textarea></div>
+          <div class="fg"><label for="al_profile">Profile link (optional)</label><input id="al_profile" type="url" maxlength="500" placeholder="https://facebook.com/profile" inputmode="url" autocomplete="off" spellcheck="false"/><small class="muted">Customers see an eye icon that opens this link. Leave empty for no icon.</small></div>
           <div class="fg"><label for="al_pic">Logo (optional)</label>
             <input id="al_pic" type="file" accept="image/png,image/jpeg,image/webp" onchange="alPickPic()"/>
             <img id="al_prev" class="al-prev" alt=""/>
@@ -3474,7 +3475,7 @@ function alCatChange(){const n=document.getElementById('al_cat').value==='__new_
 function alOpenForm(l){
   alEditing=l||null;alPicData='';const $=id=>document.getElementById(id);
   $('alFormTitle').textContent=l?'Edit log':'Add a log';
-  $('al_name').value=l?l.name:'';$('al_price').value=l?l.price:'';$('al_desc').value=l?(l.description||''):'';
+  $('al_name').value=l?l.name:'';$('al_price').value=l?l.price:'';$('al_desc').value=l?(l.description||''):'';$('al_profile').value=l?(l.profileLink||''):'';
   $('al_type').value=l?l.logType:'login';
   $('al_cat').innerHTML=alCatOptions(l?l.category:(alCats[0]||''));if(!alCats.length)$('al_cat').value='__new__';
   $('al_newcat').value='';$('al_newcat').style.display=$('al_cat').value==='__new__'?'block':'none';
@@ -3498,7 +3499,7 @@ async function alSave(){
   const $=id=>document.getElementById(id);
   let cat=$('al_cat').value;if(cat==='__new__')cat=$('al_newcat').value.trim();
   if(!cat){alSay('Choose a category or type a new one.');return}
-  const body={name:$('al_name').value.trim(),logType:$('al_type').value,price:$('al_price').value,category:cat,description:$('al_desc').value,enabled:$('al_on').checked};
+  const body={name:$('al_name').value.trim(),logType:$('al_type').value,price:$('al_price').value,category:cat,description:$('al_desc').value,profileLink:$('al_profile').value.trim(),enabled:$('al_on').checked};
   if(alPicData)body.picture=alPicData;
   if(alEditing){if($('al_rmpic').checked)body.removePicture=true;body.addStock=$('al_stock').value;body.clearStock=$('al_clear').checked}
   else body.stock=$('al_stock').value;
