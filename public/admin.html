@@ -554,6 +554,60 @@ tr:hover td{background:rgba(255,255,255,.035)}
 
 
 
+<div id="tab-rakib" class="tab-panel">
+      <div class="sec">
+        <div class="sec-title"><svg class="icon i-plug" aria-hidden="true"><use href="#i-plug"/></svg> API Marketplace (Rakib) — on/off &amp; supplier</div>
+        <div class="info-box">Products are bought from the RakibSocials API and sold to customers at the price you set here. Each sale is paid from the customer's wallet and the supplier is charged when the order goes through. If the supplier fails, the customer is refunded automatically. Orders the supplier did not answer clearly appear under <b>Needs attention</b>.</div>
+        <button class="btn-gold" type="button" id="rkBtn" onclick="rkToggle()" style="width:100%">…</button>
+        <div class="form-row" style="margin-top:14px">
+          <div><label for="rkMsg">Message shown to customers when off</label><input type="text" id="rkMsg"/></div>
+          <div><label for="rkBaseUrl">Provider API URL</label><input type="url" id="rkBaseUrl" placeholder="https://rakibsocials.com/api/v1"/></div>
+        </div>
+        <div class="form-row">
+          <div><label for="rkApiKey">Provider API key <span class="muted">(leave blank to keep the saved key)</span></label><input type="password" id="rkApiKey" autocomplete="new-password" placeholder="Enter API key"/></div>
+          <div><label for="rkMarkup">Default markup (₦) <span class="muted">(blank = server default)</span></label><input type="number" id="rkMarkup" min="0" step="1"/></div>
+        </div>
+        <div class="form-row">
+          <div><label for="rkLow">Email me when supplier balance is below (₦)</label><input type="number" id="rkLow" min="0" step="1"/></div>
+          <div><label for="rkEmail">Alert email</label><input type="email" id="rkEmail" placeholder="you@example.com"/></div>
+        </div>
+        <button class="btn-gold" type="button" style="width:auto" onclick="rkSaveConfig()">Save settings</button>
+        <span id="rkCfgMsg" style="margin-left:10px;font-size:13px"></span>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title"><svg class="icon i-wallet" aria-hidden="true"><use href="#i-wallet"/></svg> Supplier balance</div>
+        <div class="info-box" id="rkBalance">Loading…</div>
+        <button class="btn-sm" type="button" onclick="rkCheckBalance()">Check balance</button>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title"><svg class="icon i-package" aria-hidden="true"><use href="#i-package"/></svg> Products</div>
+        <div class="info-box">Set your price (₦) above the API cost. Leave the price empty to use the API cost plus the default markup. Use the <b>Show</b> box to hide a product from customers.</div>
+        <div class="form-row">
+          <div><input type="text" id="rkSearch" placeholder="Search products…" oninput="rkRenderProducts()"/></div>
+          <div><select id="rkFilter" onchange="rkRenderProducts()"><option value="">All products</option><option value="live">Live (customers can buy)</option><option value="hidden">Hidden</option><option value="instock">In stock</option></select></div>
+        </div>
+        <button class="btn-sm" type="button" onclick="rkLoadProducts(true)">Refresh from API</button>
+        <div class="tbl-wrap" id="rkProducts" style="margin-top:12px"></div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title"><svg class="icon i-bar-chart" aria-hidden="true"><use href="#i-bar-chart"/></svg> API Marketplace sales &amp; profit</div>
+        <div class="info-box" id="rkTotals">Loading…</div>
+        <div id="rkAttentionSec" style="display:none;margin-bottom:18px">
+          <div class="sec-title" style="font-size:13px"><svg class="icon i-alert-triangle" aria-hidden="true"><use href="#i-alert-triangle"/></svg> Needs attention</div>
+          <div class="info-box">These orders were not finished automatically. Check the RakibSocials order history first. Deliver the keys by hand, refund only if the customer did not receive them, or re-send keys that are already saved.</div>
+          <div class="tbl-wrap" id="rkAttention"></div>
+        </div>
+        <div class="tbl-wrap" id="rkOrders"></div>
+        <div class="sec-title" style="font-size:13px;margin-top:18px">All marketplace purchases (API and manual)</div>
+        <div class="tbl-wrap" id="rkAllPurchases"></div>
+        <pre id="rkKeysOut" style="display:none;white-space:pre-wrap;word-break:break-all;margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:var(--r8);background:var(--bg4);color:var(--t1);font-size:13px"></pre>
+        <button class="btn-sm" type="button" id="rkKeysHide" onclick="rkHideKeys()" style="display:none;margin-top:8px">Hide keys</button>
+      </div>
+    </div>
+
 <div id="tab-welcomepopup" class="tab-panel">
       <div class="sec">
         <div class="sec-title"><svg class="icon i-zap" aria-hidden="true"><use href="#i-zap"/></svg> Welcome Popup Settings</div>
@@ -1248,6 +1302,8 @@ const ADMIN_NAV = [
       keywords:'price prices markup buy number sms services hide profit refund orders product logos logo' },
     { tab:'addlogs', icon:'i-package', label:'Marketplace stock (add logs to sell)', owner:true, run:'alLoad',
       keywords:'add log logs category stock email password link account details product logo sell' },
+    { tab:'rakib', icon:'i-plug', label:'API Marketplace (Rakib)', owner:true,
+      keywords:'rakib api marketplace supplier provider reseller keys orders refund balance markup maintenance on off products' },
   ]},
   { group:'Boosting & Email', owner:true, items:[
     { tab:'boost',     icon:'i-zap',     label:'Boosting (Really Simple Social)', owner:true, keywords:'boost smm social followers likes provider sync profit api key' },
@@ -1360,7 +1416,255 @@ function switchTab(name,el) {
   if(name==='sitelinks')    loadSiteLinksAdmin();
   if(name==='boost')        { [bAdmLoad,bAdmSyncStatus,bAdmAudit,bAdmLoadServices,bAdmLoadOrders].forEach(fn=>{ try{ fn(); }catch(err){ console.error(err); } }); }
   if(name==='tempemail')    { try{ teLoad(); teOrders(); }catch(err){ console.error(err); } }
+  if(name==='rakib')        { try{ rkLoadAll(); }catch(err){ console.error(err); } }
 }
+// ── API MARKETPLACE (RAKIB) ─────────────────────────────────────────────────
+// Supplier products resold to customers. Server data is always written with
+// textContent or escaped with esc(); the API key is write-only (never shown back).
+let rkCfg = {}, rkList = [];
+const rkMoney = n => '₦' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 });
+const rkSafeId = v => String(v == null ? '' : v).replace(/[^a-zA-Z0-9]/g, '');
+const rkStatusClass = { delivered: 'b-green', partial: 'b-gold', review: 'b-red', pending: 'b-blue', failed: 'b-red', refunded: 'b-purple' };
+// Purchase source badge: 'rakib' = bought from the API marketplace; anything else = manually stocked.
+function rkSourceBadge(src) {
+  return src === 'rakib'
+    ? '<span class="badge b-purple" title="Bought from the RakibSocials API">API</span>'
+    : '<span class="badge b-blue" title="Manually stocked log">Manual</span>';
+}
+function rkStatusBadge(s) {
+  const cls = Object.prototype.hasOwnProperty.call(rkStatusClass, s) ? rkStatusClass[s] : 'b-blue';
+  return '<span class="badge ' + cls + '">' + esc(s) + '</span>';
+}
+function rkProfitCell(profit, priced) {
+  if (!priced) return '—';
+  return '<span style="color:' + (profit > 0 ? 'var(--green)' : 'var(--red)') + '">' + rkMoney(profit) + '</span>';
+}
+function rkNote(id, text, isErr) {
+  const el = document.getElementById(id); if (!el) return;
+  el.textContent = text; el.style.color = isErr ? 'var(--red)' : '';
+}
+function rkLoadAll() {
+  rkLoadConfig(); rkCheckBalance(); rkLoadProducts(false); rkLoadOrders(); rkLoadPurchases();
+}
+async function rkLoadPurchases() {
+  const el = document.getElementById('rkAllPurchases'); if (!el) return;
+  try {
+    const list = await aFetch('/api/admin/marketplace-purchases');
+    el.innerHTML = list.length
+      ? '<table><thead><tr><th>Date</th><th>Customer</th><th>Item</th><th>Paid</th><th>Source</th></tr></thead><tbody>' +
+        list.map(p => '<tr><td>' + esc(new Date(p.purchasedAt).toLocaleString("en-NG")) + '</td><td>' + esc(p.userEmail) + '</td><td>' + esc(p.title) + '</td><td>' + rkMoney(p.pricePaid) + '</td><td>' + rkSourceBadge(p.source === "API" ? "rakib" : "manual") + '</td></tr>').join('') +
+        '</tbody></table>'
+      : '<div class="no-items">No marketplace purchases yet.</div>';
+  } catch (e) { el.innerHTML = '<div class="no-items">' + esc(e.message) + '</div>'; }
+}
+
+// ── Settings ──
+function rkPaintToggle() {
+  const b = document.getElementById('rkBtn'); if (!b) return;
+  const on = !!rkCfg.market2Enabled;
+  b.textContent = on ? 'API marketplace is ON — tap to switch off' : 'API marketplace is OFF (maintenance) — tap to switch on';
+  b.style.background = on ? '' : 'var(--red)';
+}
+async function rkLoadConfig() {
+  try {
+    rkCfg = await aFetch('/api/admin/rakib/config');
+    rkPaintToggle();
+    document.getElementById('rkMsg').value = rkCfg.maintenanceMessage || '';
+    document.getElementById('rkBaseUrl').value = rkCfg.baseUrl || '';
+    document.getElementById('rkMarkup').value = rkCfg.defaultMarkupNgn == null ? '' : rkCfg.defaultMarkupNgn;
+    document.getElementById('rkLow').value = rkCfg.lowBalanceNgn || 0;
+    document.getElementById('rkEmail').value = rkCfg.alertEmail || '';
+    document.getElementById('rkApiKey').value = '';
+    document.getElementById('rkApiKey').placeholder = rkCfg.apiKeyConfigured ? 'Key saved — type a new one to replace it' : 'Enter API key';
+  } catch (e) { rkNote('rkCfgMsg', 'Could not load settings: ' + e.message, true); }
+}
+async function rkToggle() {
+  if (typeof rkCfg.market2Enabled !== 'boolean') { alert('Settings have not loaded yet. Try again in a moment.'); return; }
+  try {
+    await aFetch('/api/admin/rakib/config', 'PUT', { market2Enabled: !rkCfg.market2Enabled });
+    rkCfg.market2Enabled = !rkCfg.market2Enabled; rkPaintToggle();
+  } catch (e) { alert(e.message); }
+}
+async function rkSaveConfig() {
+  const markupRaw = document.getElementById('rkMarkup').value.trim();
+  if (markupRaw !== '' && !Number.isFinite(Number(markupRaw))) { rkNote('rkCfgMsg', 'Default markup must be a number.', true); return; }
+  const body = {
+    maintenanceMessage: document.getElementById('rkMsg').value,
+    baseUrl: document.getElementById('rkBaseUrl').value.trim(),
+    defaultMarkupNgn: markupRaw === '' ? null : Number(markupRaw),
+    lowBalanceNgn: Number(document.getElementById('rkLow').value || 0),
+    alertEmail: document.getElementById('rkEmail').value.trim()
+  };
+  const key = document.getElementById('rkApiKey').value.trim();
+  if (key) body.apiKey = key;
+  try {
+    await aFetch('/api/admin/rakib/config', 'PUT', body);
+    document.getElementById('rkApiKey').value = '';
+    rkNote('rkCfgMsg', 'Saved.', false);
+    await rkLoadConfig();
+    rkCheckBalance();
+  } catch (e) { rkNote('rkCfgMsg', e.message, true); }
+}
+async function rkCheckBalance() {
+  const el = document.getElementById('rkBalance'); if (!el) return;
+  el.style.color = ''; el.textContent = 'Checking…';
+  try {
+    const b = await aFetch('/api/admin/rakib/balance');
+    el.textContent = 'Supplier (RakibSocials) balance: ' + rkMoney(b.balance) + ' · alert below ' + rkMoney(b.threshold);
+    el.style.color = b.balance < b.threshold ? 'var(--red)' : '';
+  } catch (e) { el.textContent = 'Balance check failed: ' + e.message + ' — check the API key above.'; el.style.color = 'var(--red)'; }
+}
+
+// ── Products ──
+async function rkLoadProducts(refresh) {
+  const el = document.getElementById('rkProducts'); if (!el) return;
+  el.style.color = ''; el.textContent = 'Loading…';
+  try {
+    rkList = await aFetch('/api/admin/rakib/products' + (refresh ? '?refresh=1' : ''));
+    rkRenderProducts();
+  } catch (e) { el.textContent = e.message; el.style.color = 'var(--red)'; }
+}
+function rkRenderProducts() {
+  const el = document.getElementById('rkProducts'); if (!el) return;
+  const q = (document.getElementById('rkSearch').value || '').trim().toLowerCase();
+  const f = document.getElementById('rkFilter').value;
+  const rows = rkList.filter(p => {
+    if (q && !((p.name || '') + ' ' + (p.category || '') + ' ' + (p.customTitle || '')).toLowerCase().includes(q)) return false;
+    if (f === 'live') return !!(p.enabled && p.priced);
+    if (f === 'hidden') return !(p.enabled && p.priced);
+    if (f === 'instock') return !!p.inStock;
+    return true;
+  });
+  if (!rows.length) { el.innerHTML = '<div class="no-items">No products match.</div>'; return; }
+  el.innerHTML = '<table><thead><tr><th>Product</th><th>Category</th><th>Stock</th><th>API cost</th><th>Your price (₦)</th><th>Profit</th><th>Show</th><th></th></tr></thead><tbody>' +
+    rows.map(p => {
+      const id = Number(p.id), cost = Number(p.cost) || 0;
+      return '<tr>' +
+        '<td class="wrap-cell"><b>' + esc(p.name) + '</b><br>' +
+          '<input type="text" id="rkt_' + id + '" value="' + esc(p.customTitle) + '" placeholder="Custom title (optional)" style="margin-top:4px;width:100%"/>' +
+          '<input type="text" id="rkd_' + id + '" value="' + esc(p.description) + '" placeholder="Description (optional)" style="margin-top:4px;width:100%"/></td>' +
+        '<td>' + esc(p.category) + '</td>' +
+        '<td>' + (Number(p.stock) || 0) + '</td>' +
+        '<td>' + rkMoney(cost) + '</td>' +
+        '<td><input type="number" min="0" step="1" id="rkp_' + id + '" value="' + (p.sellPrice ? Number(p.sellPrice) : '') + '" data-orig="' + (p.sellPrice ? Number(p.sellPrice) : '') + '" style="width:110px" oninput="rkProfit(' + id + ',' + cost + ')"/></td>' +
+        '<td id="rkpr_' + id + '">' + rkProfitCell(Number(p.profit) || 0, !!p.priced) + '</td>' +
+        '<td><input type="checkbox" id="rke_' + id + '"' + (p.enabled ? ' checked' : '') + '/></td>' +
+        '<td><button class="btn-sm" type="button" onclick="rkSaveProduct(' + id + ')">Save</button></td>' +
+        '</tr>';
+    }).join('') + '</tbody></table>';
+}
+function rkProfit(id, cost) {
+  const v = Number(document.getElementById('rkp_' + id).value || 0);
+  const el = document.getElementById('rkpr_' + id); if (!el) return;
+  el.innerHTML = rkProfitCell(v ? v - cost : 0, v > 0);
+}
+async function rkSaveProduct(id) {
+  const p = rkList.find(x => Number(x.id) === id);
+  const cost = p ? Number(p.cost) || 0 : 0;
+  const priceRaw = document.getElementById('rkp_' + id).value.trim();
+  const price = priceRaw === '' ? 0 : Number(priceRaw);
+  if (!Number.isFinite(price) || price < 0) { alert('Enter a price of ₦0 or more.'); return; }
+  if (price > 0 && price <= cost) { alert('Your price must be more than the API cost (' + rkMoney(cost) + ').'); return; }
+  const origRaw = document.getElementById('rkp_' + id).dataset.orig || '';
+  const body = {
+    enabled: document.getElementById('rke_' + id).checked,
+    customTitle: document.getElementById('rkt_' + id).value,
+    description: document.getElementById('rkd_' + id).value
+  };
+  // Only store a fixed price when the admin actually changed it (otherwise auto-pricing keeps following markup changes).
+  if (priceRaw !== origRaw) body.sellPrice = price;
+  try {
+    await aFetch('/api/admin/rakib/products/' + id, 'PUT', body);
+    alert('Saved.');
+    rkLoadProducts(false);
+  } catch (e) { alert(e.message); }
+}
+
+// ── Orders ──
+async function rkLoadOrders() {
+  const totalsEl = document.getElementById('rkTotals'), ordEl = document.getElementById('rkOrders');
+  try {
+    const d = await aFetch('/api/admin/rakib/orders');
+    const t = d.totals || {};
+    totalsEl.textContent = 'Orders: ' + (t.count || 0) + ' · Sales: ' + rkMoney(t.sales) + ' · API cost: ' + rkMoney(t.cost) + ' · Profit: ' + rkMoney(t.profit);
+    rkRenderAttention(d.attention || []);
+    const list = d.orders || [];
+    ordEl.innerHTML = list.length
+      ? '<table><thead><tr><th>Date</th><th>Customer</th><th>Product</th><th>Qty</th><th>Paid</th><th>API cost</th><th>Profit</th><th>Status</th><th>Source</th><th></th></tr></thead><tbody>' +
+        list.map(o => {
+          const id = rkSafeId(o._id);
+          const hasKeys = o.status === 'delivered' || o.status === 'partial';
+          return '<tr>' +
+            '<td>' + esc(new Date(o.createdAt).toLocaleString('en-NG')) + '</td>' +
+            '<td>' + esc(o.userEmail) + '</td>' +
+            '<td>' + esc(o.title || o.productName) + '</td>' +
+            '<td>' + (Number(o.quantity) || 0) + '</td>' +
+            '<td>' + rkMoney(o.sellTotal) + '</td>' +
+            '<td>' + rkMoney(o.costTotal) + '</td>' +
+            '<td>' + rkMoney(o.profit) + '</td>' +
+            '<td>' + rkStatusBadge(o.status) + '</td>' +
+            '<td>' + rkSourceBadge('rakib') + '</td>' +
+            '<td>' + (hasKeys ? '<button class="btn-sm" type="button" onclick="rkKeys(\'' + id + '\')">Keys</button>' : '') + '</td>' +
+            '</tr>';
+        }).join('') + '</tbody></table>'
+      : '<div class="no-items">No API marketplace sales yet.</div>';
+  } catch (e) { totalsEl.textContent = e.message; totalsEl.style.color = 'var(--red)'; }
+}
+function rkRenderAttention(list) {
+  const sec = document.getElementById('rkAttentionSec'), el = document.getElementById('rkAttention');
+  if (!sec || !el) return;
+  if (!list.length) { sec.style.display = 'none'; el.innerHTML = ''; return; }
+  sec.style.display = '';
+  el.innerHTML = '<table><thead><tr><th>Date</th><th>Customer</th><th>Product</th><th>Paid</th><th>Status</th><th>What happened</th><th>Fix</th></tr></thead><tbody>' +
+    list.map(o => {
+      const id = rkSafeId(o._id);
+      const open = o.status === 'review' || o.status === 'pending';
+      const fix = open
+        ? '<textarea id="rkk_' + id + '" rows="3" placeholder="Paste the keys from RakibSocials, one per line" style="width:100%;min-width:220px"></textarea>' +
+          '<button class="btn-sm" type="button" onclick="rkDeliver(\'' + id + '\')">Deliver keys</button>' +
+          (o.refunded ? '' : '<button class="btn-sm" type="button" style="background:var(--red)" onclick="rkRefund(\'' + id + '\')">Refund customer</button>')
+        : '<button class="btn-sm" type="button" onclick="rkResync(\'' + id + '\')">Re-send to customer</button>';
+      return '<tr>' +
+        '<td>' + esc(new Date(o.createdAt).toLocaleString('en-NG')) + '</td>' +
+        '<td>' + esc(o.userEmail) + '</td>' +
+        '<td>' + esc(o.title || o.productName) + '</td>' +
+        '<td>' + rkMoney(o.sellTotal) + '</td>' +
+        '<td>' + rkStatusBadge(o.status) + '</td>' +
+        '<td style="white-space:normal;max-width:260px">' + esc(o.note || 'Waiting to finish…') + '</td>' +
+        '<td style="white-space:normal;min-width:240px">' + fix + '</td>' +
+        '</tr>';
+    }).join('') + '</tbody></table>';
+}
+async function rkDeliver(id) {
+  const ta = document.getElementById('rkk_' + id);
+  const keys = (ta ? ta.value : '').trim();
+  if (!keys) { alert('Paste the keys first (one per line).'); return; }
+  if (!confirm('Deliver these keys to the customer now?')) return;
+  try { await aFetch('/api/admin/rakib/orders/' + id + '/deliver', 'POST', { keys }); alert('Delivered to the customer.'); rkLoadOrders(); }
+  catch (e) { alert(e.message); }
+}
+async function rkRefund(id) {
+  if (!confirm('Refund the full amount to the customer’s wallet? Only do this if the supplier did NOT deliver the keys.')) return;
+  try { await aFetch('/api/admin/rakib/orders/' + id + '/refund', 'POST', {}); alert('Customer refunded.'); rkLoadOrders(); }
+  catch (e) { alert(e.message); }
+}
+async function rkResync(id) {
+  try { const r = await aFetch('/api/admin/rakib/orders/' + id + '/resync', 'POST', {}); alert(r.ok ? 'Sent to the customer’s purchases.' : 'Nothing to send.'); rkLoadOrders(); }
+  catch (e) { alert(e.message); }
+}
+async function rkKeys(id) {
+  const box = document.getElementById('rkKeysOut'), hide = document.getElementById('rkKeysHide');
+  try {
+    const r = await aFetch('/api/admin/rakib/orders/' + id + '/keys');
+    box.textContent = (r.userEmail ? r.userEmail + '\n\n' : '') + ((r.keys || []).join('\n') || '(no keys stored)');
+    box.style.display = 'block'; hide.style.display = 'inline-block';
+  } catch (e) { alert(e.message); }
+}
+function rkHideKeys() {
+  document.getElementById('rkKeysOut').style.display = 'none';
+  document.getElementById('rkKeysHide').style.display = 'none';
+}
+
 // ── SOCIAL BOOSTING (SMM) ───────────────────────────────────────────────────
 let bAdmTiers = [];
 const bMoney = n => '\u20a6' + Number(n||0).toLocaleString('en-NG');
