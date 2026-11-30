@@ -1067,6 +1067,8 @@ const { brandLogoFor } = require('./lib/brand-logos').register({
 });
 // Provider integration for SMS Numbers ONLY (BENOTP_API_KEY) - see lib/benotp.js. The marketplace is stocked by hand (no API).
 require('./lib/benotp').register(app, { mongoose, User, Transaction, auth, anyAdminAuth, adminAuth, sendAdminEmail, brandLogoFor });
+// Rakib API marketplace (sold alongside the manual stock; purchases tagged source 'rakib')
+require('./lib/rakib-market').register(app, { mongoose, User, Transaction, auth, anyAdminAuth, sendAdminEmail, brandLogoFor });
 
 // Owner-only integration diagnostics. This reports readiness without ever
 // returning provider credentials, so the admin can distinguish a disabled

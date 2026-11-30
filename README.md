@@ -41,14 +41,20 @@ Every payment reference and name uses the site name / `KSH` prefix from `site.co
 - Customers: `GET /api/user/deposit-history` feeds a "Recent deposits" list on the Deposit page.
 
 ## Marketplace (Products page) - stocked by hand, NO provider API
-Every product customers see is a log you add yourself in **Admin Panel -> Marketplace stock (Add logs)**: name, category,
+Every manual product customers see is a log you add yourself in **Admin Panel -> Marketplace stock (Add logs)**: name, category,
 price, optional logo, description, type, and the stock pasted one item per line. Customers buy it with their wallet and the
 item is delivered instantly (and kept in Orders). Nothing is fetched from, or bought from, any supplier.
-`RAKIB_*` and `BENOTP_PRODUCTS_*` settings are no longer used and can be deleted from Render.
+`BENOTP_PRODUCTS_*` settings are no longer used and can be deleted from Render.
+
+## API Marketplace (RakibSocials) - lib/rakib-market.js
+Sold alongside the manual stock on the same Products page. Customers see both; each purchase is tagged in admin as **API** (bought from RakibSocials) or **Manual** (your own stock).
+- Set `RAKIB_API_KEY` in Render (or paste it in Admin -> API Marketplace (Rakib)). Optional: `RAKIB_BASE_URL`, `RAKIB_LOW_BALANCE_NGN`, `RAKIB_DEFAULT_MARKUP_NGN`, `ADMIN_ALERT_EMAIL`.
+- A product only appears to customers once you set your price (or leave it on auto = API cost + markup) and it is switched on.
+- Orders with an unclear outcome are held for review and the admin is emailed; keys are never lost (see the comments at the top of lib/rakib-market.js).
 Logos for products come from **Admin -> SMS numbers prices & product logos -> Product logos (by name)** or the logo you upload per log.
 
 ## Providers
-The only provider API on the site is **BenOTP, for SMS numbers**. Products are never bought from an API.
+Provider APIs: **BenOTP** for SMS numbers, and **RakibSocials** for the API Marketplace (see above). Manual products are never bought from an API.
 SMS numbers that receive no code are refunded automatically.
 
 ## Design system (Kent Social Hub)
