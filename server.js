@@ -574,6 +574,7 @@ const logSchema = new mongoose.Schema({
  listingType: { type: String, enum: ['simple', 'folder'], default: 'simple' },
  title: { type: String, required: true },
  description: { type: String, required: true },
+ profileLink: { type: String, default: '', maxlength: 500 }, // manual stock only: optional http/https profile link
  details: String,
  toolLink: String,
  deliveryType: { type: String, enum: ['link', 'file'], default: 'link' },
@@ -1069,6 +1070,7 @@ const { brandLogoFor } = require('./lib/brand-logos').register({
 require('./lib/benotp').register(app, { mongoose, User, Transaction, auth, anyAdminAuth, adminAuth, sendAdminEmail, brandLogoFor });
 // Rakib API marketplace (sold alongside the manual stock; purchases tagged source 'rakib')
 require('./lib/rakib-market').register(app, { mongoose, User, Transaction, auth, anyAdminAuth, sendAdminEmail, brandLogoFor });
+require('./lib/format').register(app, { mongoose, User, Transaction, auth, adminAuth, makeStorage });
 
 // Owner-only integration diagnostics. This reports readiness without ever
 // returning provider credentials, so the admin can distinguish a disabled
@@ -5057,9 +5059,12 @@ app.post('/api/admin/ai-split-logs', adminAuth, async (req, res) => {
 });
 app.post('/api/admin/logs', adminAuth, uploadLogFields, async (req, res) => {
  try {
- const { title, description, details, toolLink, toolQty, maxPurchases, price, category, type, deliveryType, listingType, subAccounts, adminReviewType, adminReviewContent, adminReviewRating, tutorialType, tutorialLinkUrl } = req.body;
+ const { title, description, details, toolLink, toolQty, maxPurchases, price, category, type, deliveryType, listingType, subAccounts, adminReviewType, adminReviewContent, adminReviewRating, tutorialType, tutorialLinkUrl, profileLink } = req.body;
  const isFolder = listingType === 'folder';
  if (!title) return res.status(400).json({ error: 'Title required' });
+ const { cleanProfileLink } = require('./lib/vault-logs');
+ const pl = cleanProfileLink(profileLink);
+ if (pl.error) return res.status(400).json({ error: pl.error });
  if (!isFolder && !price) return res.status(400).json({ error: 'Price required' });
  const picFile = req.files?.picture?.[0];
  const deliverableFile = req.files?.deliverableFile?.[0];
@@ -5124,7 +5129,7 @@ app.post('/api/admin/logs', adminAuth, uploadLogFields, async (req, res) => {
  }
  const log = await Log.create({
  type: type || 'log', listingType: isFolder ? 'folder' : 'simple',
- title, description: description || '', details: isFolder ? '' : (details || ''),
+ title, description: description || '', profileLink: pl.value, details: isFolder ? '' : (details || ''),
  toolLink: isFolder ? '' : (toolLink || ''),
  deliveryType: finalDeliveryType,
  deliverableFile: isFolder ? '' : (deliverableFile ? fileUrl(deliverableFile) : ''),
@@ -5140,10 +5145,16 @@ app.post('/api/admin/logs', adminAuth, uploadLogFields, async (req, res) => {
 });
 app.put('/api/admin/logs/:id', adminAuth, uploadLogFields, async (req, res) => {
  try {
- const { title, description, details, toolLink, toolQty, maxPurchases, price, category, type, available, deliveryType, subAccounts, adminReviewType, adminReviewContent, adminReviewRating, clearAdminReview, tutorialType, tutorialLinkUrl, clearTutorial } = req.body;
+ const { title, description, details, toolLink, toolQty, maxPurchases, price, category, type, available, deliveryType, subAccounts, adminReviewType, adminReviewContent, adminReviewRating, clearAdminReview, tutorialType, tutorialLinkUrl, clearTutorial, profileLink } = req.body;
  const existing = await Log.findById(req.params.id);
  if (!existing) return res.status(404).json({ error: 'Not found' });
  const update = { title, description, category, type: type || 'log', available: available === 'true' };
+ if (profileLink !== undefined) {
+ const { cleanProfileLink } = require('./lib/vault-logs');
+ const pl = cleanProfileLink(profileLink);
+ if (pl.error) return res.status(400).json({ error: pl.error });
+ update.profileLink = pl.value;
+ }
  if (existing.listingType !== 'folder') {
  update.details = details; update.toolLink = toolLink;
  update.toolQty = parseInt(toolQty) || 0; update.maxPurchases = parseInt(maxPurchases) || 1;
