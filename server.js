@@ -72,7 +72,8 @@ app.get('/healthz/db', async (req, res) => {
 // so a first-time visitor and someone who just logged out see exactly the same thing.
 const VAULT_PAGES = { '/': 'home', '/admin-logs': 'admin-logs', '/login': 'home', '/signin': 'home', '/register': 'home', '/signup': 'home',
   '/dashboard': 'dashboard', '/products': 'products', '/sms': 'sms', '/deposit': 'deposit', '/fund-crypto': 'fund-crypto',
-  '/transactions': 'transactions', '/orders': 'orders', '/profile': 'profile', '/api-access': 'api-access' };
+  '/transactions': 'transactions', '/orders': 'orders', '/profile': 'profile', '/api-access': 'api-access',
+  '/boost': 'boost', '/boosting': 'boost', '/temp-email': 'temp-email', '/email': 'temp-email' };
 Object.keys(VAULT_PAGES).forEach(route => app.get(route, (req, res) => {
   res.set('Cache-Control', 'no-store, must-revalidate');
   res.sendFile(path.join(__dirname, 'public', 'vault', VAULT_PAGES[route] + '.html'));
@@ -6350,6 +6351,18 @@ try {
   require('./lib/vault-upgrade').late(app, { mongoose, anyAdminAuth });
   require('./lib/extras').register({ app, mongoose, User, Transaction, auth, anyAdminAuth, pushBalanceToUser });
 } catch (extrasErr) { console.error('[extras] failed to load:', extrasErr.message); }
+// ═══ SOCIAL MEDIA BOOSTING (Really Simple Social) + TEMP EMAIL (SMS-COOL) ═══
+// Ported from Marvel Nums. Every route lives under /api/boost, /api/admin/boost, /api/temp-email and
+// /api/admin/temp-email, and each feature has its own ON/OFF switch in the admin panel.
+// Boosting provider: Really Simple Social (https://reallysimplesocial.com/api/v2) - set BOOST_API_KEY in Render
+// or paste the key in Admin > Boosting. Temp Email provider: set SMS_COOL_API_KEY or paste it in Admin > Temp Email.
+try {
+  require('./lib/boost')({ app, mongoose, User, Transaction, auth, anyAdminAuth, SystemError, Announcement, apiKeyAuth });
+} catch (boostErr) { console.error('[boost] module failed to load:', boostErr.message); }
+try {
+  require('./lib/temp-email')(app, { mongoose, User, Transaction, auth, anyAdminAuth });
+} catch (emailErr) { console.error('[temp-email] module failed to load:', emailErr.message); }
+
 app.all('/api/*', (req, res) => {
   res.status(404).json({ error: `Unknown API endpoint: ${req.method} ${req.path}` });
 });
