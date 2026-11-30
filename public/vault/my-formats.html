@@ -1,0 +1,170 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My Formats — Kent Social Hub</title><link rel="icon" href="/favicon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"><link rel="stylesheet" href="/vault/vault.css">
+<style>
+html,body{overflow-x:hidden}
+.intro{color:var(--muted);font-size:16px;line-height:1.5;margin:0 0 18px}
+.pcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px;display:flex;gap:14px;align-items:center;min-width:0}
+.plogo{width:64px;height:64px;border-radius:12px;background:var(--card2);flex:none;display:grid;place-items:center;font-size:26px;overflow:hidden}
+.plogo img{width:100%;height:100%;object-fit:contain}
+.pinfo{flex:1;min-width:0}
+.pname{font-size:18px;font-weight:600;margin:0 0 4px;overflow-wrap:anywhere}
+.pmuted{color:var(--muted);font-size:14px;margin:0}
+.pcard .btn{flex:none;padding:10px 14px;font-size:15px}
+.detail{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:22px;min-width:0}
+.dhead{display:flex;gap:14px;align-items:center;min-width:0}
+.dlogo{width:80px;height:80px;border-radius:12px;background:var(--card2);flex:none;display:grid;place-items:center;font-size:32px;overflow:hidden}
+.dlogo img{width:100%;height:100%;object-fit:contain}
+.dname{font-size:22px;font-weight:600;margin:0;line-height:1.3;overflow-wrap:anywhere}
+.ddesc{color:var(--muted);font-size:15px;line-height:1.5;white-space:pre-line;margin:14px 0 0;overflow-wrap:anywhere}
+.dsec{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.dsec h3{font-size:16px;font-weight:600;margin:0 0 10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.drow{display:flex;gap:10px;align-items:center;background:var(--card2);border:1px solid var(--line2);border-radius:12px;padding:10px 12px;margin-bottom:10px;min-width:0}
+.drow .lbl{font-size:13px;color:var(--muted);display:block}
+.drow .val{font-size:16px;overflow-wrap:anywhere;word-break:break-all;flex:1;min-width:0}
+.drow .btn,.drow .mini{flex:none;padding:8px 12px;font-size:14px;border-radius:10px}
+.mini{border:1px solid #3A5BB5;background:transparent;color:var(--text);border-radius:10px;cursor:pointer;font-family:inherit;font-size:14px;padding:8px 12px}
+.mini:hover{background:var(--card)}
+.vbox{width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}
+.vbox iframe,.vbox video{width:100%;height:100%;border:0;display:block}
+.back{margin:0 0 14px}
+.sk{display:flex;gap:14px;align-items:center}
+.skp{width:64px;height:64px;border-radius:12px;background:#15295C;flex:none;animation:skp 1.1s ease-in-out infinite alternate}
+.skl{height:14px;border-radius:7px;background:#15295C;margin:8px 0;animation:skp 1.1s ease-in-out infinite alternate}
+@keyframes skp{from{opacity:.45}to{opacity:1}}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid #2A4590;border-top-color:#5FB4FF;border-radius:50%;animation:spn .8s linear infinite;vertical-align:middle;margin-right:8px}
+@keyframes spn{to{transform:rotate(360deg)}}
+</style></head><body><main id="app">
+<h1>My Formats</h1>
+<p class="intro">Everything you have bought from Format. Tutorials stay here, so you can watch them again any time.</p>
+<div id="view"></div>
+</main>
+<script src="/vault/vault.js"></script>
+<script>
+(async()=>{
+  const userP = initShell('My Formats',{title:'My Formats'});
+  const view = document.getElementById('view');
+  let list = [], current = null, showPw = false;
+
+  const plain = (v) => String(v == null ? '' : v);
+  const safeLink = (u) => /^https:\/\//i.test(plain(u)) ? u : '';
+  const dateText = (d) => d ? new Date(d).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+  const logoHtml = (url, size) => url ? '<img src="'+esc(url)+'" alt="">' : '◆';
+
+  // Returns an embed for YouTube / Vimeo / uploaded video, or '' when the link can only be opened.
+  function videoEmbed(url){
+    let u; try { u = new URL(plain(url), location.origin); } catch(e){ return ''; }
+    const host = u.hostname.replace(/^www\./,'').replace(/^m\./,'');
+    if(host==='youtu.be' || host==='youtube.com' || host==='youtube-nocookie.com'){
+      let id = host==='youtu.be' ? u.pathname.slice(1).split('/')[0] : (u.searchParams.get('v') || ((u.pathname.match(/^\/(?:embed|shorts)\/([^/?#]+)/)||[])[1] || ''));
+      if(/^[A-Za-z0-9_-]{6,20}$/.test(id)) return '<iframe src="https://www.youtube-nocookie.com/embed/'+id+'" title="Tutorial video" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>';
+    }
+    if(host==='vimeo.com' || host==='player.vimeo.com'){
+      const m = u.pathname.match(/(\d{5,})/);
+      if(m) return '<iframe src="https://player.vimeo.com/video/'+m[1]+'" title="Tutorial video" loading="lazy" allow="picture-in-picture" allowfullscreen></iframe>';
+    }
+    if(/\.(mp4|webm|mov)$/i.test(u.pathname) || host==='res.cloudinary.com' || u.pathname.indexOf('/uploads/')===0){
+      return '<video controls playsinline preload="metadata" src="'+esc(url)+'"></video>';
+    }
+    return '';
+  }
+
+  function listView(){
+    if(!list.length){
+      view.innerHTML = '<div class="card empty">You have not bought any Format products yet. <a href="/format" style="color:var(--link)">Browse Format</a></div>';
+      return;
+    }
+    view.innerHTML = list.map(p => '<article class="pcard">'
+      + '<div class="plogo">'+logoHtml(p.logoUrl)+'</div>'
+      + '<div class="pinfo"><h3 class="pname">'+esc(p.name)+'</h3><p class="pmuted">Bought '+esc(dateText(p.purchasedAt))+'</p></div>'
+      + '<button class="btn" type="button" data-open="'+esc(p.id)+'">View</button></article>').join('');
+    view.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openItem(b.dataset.open));
+  }
+
+  function skeleton(){
+    view.innerHTML = Array(3).fill('<div class="pcard"><div class="sk" style="width:100%"><div class="skp"></div><div style="flex:1"><div class="skl" style="width:60%"></div><div class="skl" style="width:35%"></div></div></div></div>').join('');
+  }
+
+  function detailView(p){
+    const hasLogin = !!(p.deliveredEmail || p.deliveredPassword || p.passwordUnavailable);
+    const link = safeLink(p.deliveredLink);
+    const embed = videoEmbed(p.tutorialVideoUrl);
+    let h = '<p class="back"><button class="mini" type="button" id="back">← All my formats</button></p>';
+    h += '<section class="detail">';
+    h += '<div class="dhead"><div class="dlogo">'+logoHtml(p.logoUrl)+'</div><div style="min-width:0"><h2 class="dname">'+esc(p.name)+'</h2>'
+      + '<p class="pmuted" style="margin-top:6px">Bought '+esc(dateText(p.purchasedAt))+' · '+naira(p.pricePaid)+'</p></div></div>';
+    if(p.description) h += '<p class="ddesc">'+esc(p.description)+'</p>';
+
+    if(hasLogin){
+      h += '<div class="dsec"><h3>Login details</h3>';
+      if(p.deliveredEmail) h += '<div class="drow"><div style="min-width:0;flex:1"><span class="lbl">Email</span><span class="val">'+esc(p.deliveredEmail)+'</span></div><button class="mini" type="button" data-copy="email">Copy</button></div>';
+      if(p.deliveredPassword) h += '<div class="drow"><div style="min-width:0;flex:1"><span class="lbl">Password</span><span class="val" id="pwval">'+esc(showPw ? p.deliveredPassword : '••••••••••')+'</span></div><button class="mini" type="button" id="pwtoggle">'+(showPw?'Hide':'Show')+'</button><button class="mini" type="button" data-copy="password">Copy</button></div>';
+      if(p.passwordUnavailable) h += '<p class="pmuted">The password could not be opened. Please contact support and quote this purchase.</p>';
+      h += '</div>';
+    }
+
+    if(link){
+      h += '<div class="dsec"><h3>Access link</h3><div class="drow"><div style="min-width:0;flex:1"><span class="val">'+esc(link)+'</span></div>'
+        + '<a class="btn" href="'+esc(link)+'" target="_blank" rel="noopener noreferrer">Open</a><button class="mini" type="button" data-copy="link">Copy</button></div></div>';
+    }
+
+    if(p.tutorialVideoUrl){
+      h += '<div class="dsec"><h3>Tutorial video</h3>'
+        + (embed ? '<div class="vbox">'+embed+'</div>' : '<p class="pmuted">Open the tutorial in a new tab:</p><a class="btn" href="'+esc(safeLink(p.tutorialVideoUrl) || '#')+'" target="_blank" rel="noopener noreferrer">Watch tutorial</a>')
+        + '</div>';
+    }
+    if(!hasLogin && !link && !p.tutorialVideoUrl){
+      h += '<p class="pmuted">No delivery details were attached to this purchase. Please contact support.</p>';
+    }
+    h += '</section>';
+    view.innerHTML = h;
+
+    document.getElementById('back').onclick = () => { current = null; showPw = false; history.replaceState(null,'','/my-formats'); listView(); };
+    const pt = document.getElementById('pwtoggle');
+    if(pt) pt.onclick = () => { showPw = !showPw; detailView(current); };
+    view.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => {
+      const k = b.dataset.copy;
+      const text = k==='email' ? p.deliveredEmail : k==='password' ? p.deliveredPassword : p.deliveredLink;
+      copyText(text);
+    });
+  }
+
+  async function copyText(t){
+    try { await navigator.clipboard.writeText(t); notify('Copied to clipboard','ok',{ms:2200}); }
+    catch(e){
+      const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly',''); ta.style.position='fixed'; ta.style.opacity='0';
+      document.body.appendChild(ta); ta.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch(_){}
+      ta.remove();
+      notify(ok ? 'Copied to clipboard' : 'Could not copy. Select the text and copy it by hand.', ok ? 'ok' : 'err', {ms:2200});
+    }
+  }
+
+  async function openItem(id){
+    if(!id) return;
+    skeleton();
+    history.replaceState(null,'','/my-formats#'+encodeURIComponent(id));
+    try {
+      const p = await api('/api/format/purchases/'+encodeURIComponent(id));
+      current = p; showPw = false;
+      detailView(p);
+      window.scrollTo(0,0);
+    } catch(e){
+      notify(e.message || 'This purchase could not be opened.','err');
+      current = null; history.replaceState(null,'','/my-formats'); listView();
+    }
+  }
+
+  skeleton();
+  const user = await userP;
+  if(!user) return;
+  try {
+    list = await api('/api/format/my-purchases');
+  } catch(e){
+    view.innerHTML = '<div class="card"><p class="muted">'+esc(e.message||'Your purchases could not be loaded right now.')+'</p><button class="btn" type="button" id="retry">Try again</button></div>';
+    document.getElementById('retry').onclick = () => location.reload();
+    return;
+  }
+  const wanted = decodeURIComponent((location.hash||'').slice(1) || '');
+  if(wanted && list.some(p => p.id === wanted)) return openItem(wanted);
+  listView();
+})();
+</script></body></html>

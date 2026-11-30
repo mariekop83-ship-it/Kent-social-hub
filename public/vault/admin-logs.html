@@ -42,6 +42,10 @@ textarea{min-height:120px;font-family:ui-monospace,Menlo,Consolas,monospace;font
   <input id="f_newcat" maxlength="60" placeholder="Type the new category name" style="display:none;margin-top:10px">
   <label>Description</label><textarea id="f_desc" style="min-height:90px;font-family:inherit" placeholder="What the buyer gets, any rules or tips"></textarea>
 
+  <label>Profile Link (URL) — optional</label>
+  <input id="f_profile" type="url" maxlength="500" placeholder="https://example.com/profile" inputmode="url" autocomplete="off" spellcheck="false">
+  <p class="hint">If you add a link, customers see an eye icon next to this product that opens the link in a new tab. Leave empty for no icon.</p>
+
   <label>Logo (optional)</label>
   <input id="f_pic" type="file" accept="image/png,image/jpeg,image/webp">
   <img id="prev" class="prev" alt="">
@@ -104,7 +108,7 @@ function setHints(){const h=hints[$('#f_type').value]||hints.other;$('#f_stock')
 function openForm(l){
  editing=l||null;picData='';
  $('#ftitle').textContent=l?'Edit log':'Add a log';
- $('#f_name').value=l?l.name:'';$('#f_price').value=l?l.price:'';$('#f_desc').value=l?(l.description||''):'';
+ $('#f_name').value=l?l.name:'';$('#f_price').value=l?l.price:'';$('#f_desc').value=l?(l.description||''):'';$('#f_profile').value=l?(l.profileLink||''):'';
  $('#f_type').value=l?l.logType:'login';
  $('#f_cat').innerHTML=catOptions(l?l.category:(cats[0]||''));if(!cats.length)$('#f_cat').value='__new__';
  $('#f_newcat').value='';$('#f_newcat').style.display=$('#f_cat').value==='__new__'?'block':'none';
@@ -129,7 +133,7 @@ $('#f_pic').onchange=()=>{
 $('#save').onclick=async()=>{
  let cat=$('#f_cat').value;if(cat==='__new__')cat=$('#f_newcat').value.trim();
  if(!cat){say('Choose a category or type a new one.','err');return}
- const body={name:$('#f_name').value.trim(),logType:$('#f_type').value,price:$('#f_price').value,category:cat,description:$('#f_desc').value,enabled:$('#f_on').checked};
+ const body={name:$('#f_name').value.trim(),logType:$('#f_type').value,price:$('#f_price').value,category:cat,description:$('#f_desc').value,profileLink:$('#f_profile').value.trim(),enabled:$('#f_on').checked};
  if(picData)body.picture=picData;
  if(editing){if($('#f_rmpic').checked)body.removePicture=true;body.addStock=$('#f_stock').value;body.clearStock=$('#f_clear').checked}
  else body.stock=$('#f_stock').value;

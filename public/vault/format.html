@@ -1,0 +1,124 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Format — Kent Social Hub</title><link rel="icon" href="/favicon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"><link rel="stylesheet" href="/vault/vault.css">
+<style>
+html,body{overflow-x:hidden}
+.intro{color:var(--muted);font-size:16px;line-height:1.5;margin:0 0 18px}
+.fgrid{display:grid;gap:16px;grid-template-columns:1fr}
+@media(min-width:720px){.fgrid{grid-template-columns:1fr 1fr}}
+.fcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.fhead{display:flex;gap:14px;align-items:center;min-width:0}
+.flogo{width:72px;height:72px;border-radius:12px;background:var(--card2);flex:none;display:grid;place-items:center;font-size:30px;overflow:hidden}
+.flogo img{width:100%;height:100%;object-fit:contain}
+.fname{font-size:20px;font-weight:600;margin:0;line-height:1.3;overflow-wrap:anywhere}
+.fdesc{color:var(--muted);font-size:15px;line-height:1.5;white-space:pre-line;margin:0;overflow-wrap:anywhere}
+.fmeta{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{display:inline-block;padding:4px 10px;border-radius:999px;background:var(--card2);border:1px solid var(--line2);color:var(--muted);font-size:14px}
+.chip.ok{color:var(--ok);border-color:#1E6B55}
+.chip.bad{color:var(--err);border-color:#7A2A38}
+.fprice{font-size:22px;font-weight:700}
+.fbuy{margin-top:auto}
+.fbuy .btn{width:100%}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.sk{display:flex;gap:14px;align-items:center}
+.skp{width:72px;height:72px;border-radius:12px;background:#15295C;flex:none;animation:skp 1.1s ease-in-out infinite alternate}
+.skl{height:14px;border-radius:7px;background:#15295C;margin:8px 0;animation:skp 1.1s ease-in-out infinite alternate}
+@keyframes skp{from{opacity:.45}to{opacity:1}}
+#dlg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;align-items:center;justify-content:center;padding:18px}
+#dbox{max-width:520px;width:100%;margin:0;max-height:90vh;overflow:auto;box-sizing:border-box}
+#dbox h2{overflow-wrap:anywhere}
+</style></head><body><main id="app">
+<h1>Format</h1>
+<p class="intro">Ready-to-use digital products. Pay from your wallet, then find your login details, link or tutorial in <a href="/my-formats" style="color:var(--link)">My Formats</a>.</p>
+<div id="list" aria-live="polite"></div>
+</main>
+<div id="dlg" role="dialog" aria-modal="true"><div class="card" id="dbox"></div></div>
+<script src="/vault/vault.js"></script>
+<script>
+(async()=>{
+  const userP = initShell('Format',{title:'Format'});
+  const listEl = document.getElementById('list');
+  const dlgEl = document.getElementById('dlg');
+  let user = null, items = [], busy = false;
+  const $ = (id) => document.getElementById(id);
+
+  function stockText(i){ if(i.stockType==='unlimited') return 'Available'; return i.inStock ? i.remaining+' left in stock' : 'Sold out'; }
+  function card(i){
+    const logo = i.logoUrl ? '<img src="'+esc(i.logoUrl)+'" alt="">' : '◆';
+    return '<article class="fcard">'
+      + '<div class="fhead"><div class="flogo">'+logo+'</div><div style="min-width:0"><h3 class="fname">'+esc(i.name)+'</h3>'
+      + '<div class="fmeta" style="margin-top:6px"><span class="chip">'+esc(i.category||'Format')+'</span>'
+      + (i.hasTutorial ? '<span class="chip">Tutorial included</span>' : '') + '</div></div></div>'
+      + (i.description ? '<p class="fdesc">'+esc(i.description)+'</p>' : '')
+      + '<div class="fmeta"><span class="fprice">'+naira(i.priceNgn)+'</span><span class="chip '+(i.inStock?'ok':'bad')+'">'+esc(stockText(i))+'</span></div>'
+      + '<div class="fbuy"><button class="btn" type="button" data-buy="'+esc(i.id)+'"'+(i.inStock?'':' disabled')+'>'+(i.inStock?'Buy now':'Sold out')+'</button></div>'
+      + '</article>';
+  }
+  function render(){
+    if(!items.length){ listEl.innerHTML='<div class="card empty">No Format products are available right now. Check back soon.</div>'; return; }
+    listEl.innerHTML = '<div class="fgrid">'+items.map(card).join('')+'</div>';
+    listEl.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>openBuy(b.dataset.buy));
+  }
+  function skeleton(){
+    listEl.innerHTML = '<div class="fgrid">'+Array(4).fill('<div class="fcard"><div class="sk"><div class="skp"></div><div style="flex:1"><div class="skl" style="width:60%"></div><div class="skl" style="width:90%"></div><div class="skl" style="width:35%"></div></div></div></div>').join('')+'</div>';
+  }
+  async function load(){
+    try { items = await api('/api/format/products'); render(); }
+    catch(e){
+      if(!items.length) listEl.innerHTML='<div class="card"><p class="muted">'+esc(e.message||'Format products could not be loaded right now.')+'</p><button class="btn" type="button" id="retry">Try again</button></div>';
+      if($('retry')) $('retry').onclick=()=>{ skeleton(); load(); };
+      else notify(e.message||'Could not refresh the list.','err');
+    }
+  }
+
+  function dlg(html){ $('dbox').innerHTML = html; dlgEl.style.display = 'flex'; }
+  function closeDlg(){ if(busy) return; dlgEl.style.display = 'none'; }
+
+  function openBuy(id){
+    const i = items.find(x=>x.id===id);
+    if(!i) return;
+    if(!i.inStock){ notify('This product is sold out.','warn'); return load(); }
+    dlg('<h2>'+esc(i.name)+'</h2>'
+      + (i.description ? '<p class="muted" style="white-space:pre-line">'+esc(i.description)+'</p>' : '')
+      + '<p style="font-size:20px">Price: <b>'+naira(i.priceNgn)+'</b></p>'
+      + '<p class="muted">'+(i.stockType==='unlimited' ? 'Unlimited stock' : esc(i.remaining+' left in stock'))+'</p>'
+      + '<p class="muted">Your wallet balance: '+naira(user.balance)+'</p>'
+      + '<p class="muted" style="font-size:14px">The price is taken from your wallet. Your details appear in My Formats straight after purchase.</p>'
+      + '<div id="bm" class="msg"></div>'
+      + '<div style="display:flex;gap:10px;margin-top:14px"><button class="btn white" style="border:1px solid #3A5BB5" id="cn" type="button">Cancel</button><button class="btn" id="ok" type="button" style="flex:1">Confirm purchase</button></div>');
+    $('cn').onclick = closeDlg;
+    $('ok').onclick = () => confirmBuy(i);
+  }
+
+  async function confirmBuy(i){
+    if(busy) return;
+    busy = true;
+    const ok = $('ok');
+    ok.disabled = true; ok.textContent = 'Processing…';
+    try {
+      const d = await api('/api/format/buy/'+encodeURIComponent(i.id), 'POST', {});
+      if(d.newBalance != null) user.balance = d.newBalance;
+      dlg('<h2>Purchase successful</h2>'
+        + '<p class="muted">'+esc(d.name||i.name)+' is now in My Formats.</p>'
+        + (d.newBalance != null ? '<p class="muted">New balance: '+naira(d.newBalance)+'</p>' : '')
+        + '<a class="btn block" href="/my-formats#'+esc(d.purchaseId||'')+'">Open My Formats</a>'
+        + '<button class="btn white block" type="button" id="dn" style="margin-top:10px;border:1px solid #3A5BB5">Done</button>');
+      $('dn').onclick = () => { busy = false; closeDlg(); };
+      busy = false;
+      load();
+    } catch(e) {
+      busy = false;
+      if(!e.shown) notify(e.message,'err');
+      const bm = $('bm');
+      if(bm){ bm.className = 'msg err'; bm.textContent = e.message || 'The purchase could not be completed.'; }
+      ok.disabled = false; ok.textContent = 'Confirm purchase';
+      if(/sold out/i.test(e.message||'')) load();
+    }
+  }
+
+  dlgEl.onclick = (e) => { if(e.target.id === 'dlg') closeDlg(); };
+
+  skeleton();
+  user = await userP;
+  if(!user) return;
+  await load();
+})();
+</script></body></html>
