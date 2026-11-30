@@ -874,6 +874,116 @@ tr:hover td{background:rgba(255,255,255,.035)}
         <div id="finWebhooks"></div>
       </div>
     </div>
+    <div id="tab-boost" class="tab-panel">
+      <div class="card">
+        <h3>Boosting switch</h3>
+        <p class="muted" style="font-size:13px">Turn the whole /boost page on or off. When it is off customers see your message instead of an error, and nothing else on the site is affected.</p>
+        <div id="bAdmStatus" style="margin:10px 0;font-size:13px"></div>
+        <label style="display:flex;align-items:center;gap:10px;margin:10px 0">
+          <input type="checkbox" id="bAdmEnabled"/> <b>Boosting is live</b>
+        </label>
+        <div class="form-row">
+          <label>Provider API key <span class="muted">(Boost 1 — current provider)</span></label>
+          <input id="bAdmKey" placeholder="Leave blank to keep the saved key"/>
+        </div>
+        <div class="form-row">
+          <label>Provider API URL</label>
+          <input id="bAdmUrl" placeholder="https://reallysimplesocial.com/api/v2"/>
+        </div>
+        <div class="form-row">
+          <label>Provider panel currency <span class="muted">(auto-detected on sync)</span></label>
+          <input id="bAdmCur" placeholder="NGN"/>
+        </div>
+        <div class="form-row">
+          <label>Exchange rate to ₦ <span class="muted">(only used when the panel is not in NGN; 0 = live rate)</span></label>
+          <input id="bAdmRate" type="number" min="0" step="1"/>
+        </div>
+        <div class="form-row">
+          <label>Message shown when boosting is off</label>
+          <input id="bAdmMsg"/>
+        </div>
+        <h4 style="margin-top:16px">Profit markup by quantity (₦)</h4>
+        <div class="tbl-wrap"><table><thead><tr><th>Quantity up to</th><th>Profit added (₦)</th><th></th></tr></thead><tbody id="bAdmTiers"></tbody></table></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+          <button type="button" class="btn-sm" onclick="bAdmAddTier()">+ Add tier</button>
+          <button type="button" class="btn-sm" onclick="bAdmResetTiers()">Reset to defaults</button>
+        </div>
+        <p class="muted" style="font-size:12px">Rows are read top to bottom: the first row whose "quantity up to" covers the order wins. Use 0 in the last row to mean "everything above". The customer price is provider cost + this profit.<br/>Defaults: 1–500 = ₦350 · 501–1,000 = ₦450 · 1,001–5,000 = ₦700 · 5,001–10,000 = ₦1,200 · 10,001–20,000 = ₦2,000 · above = ₦2,000.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+          <button class="btn" onclick="bAdmSave()">Save settings</button>
+          <button class="btn-sm" onclick="bAdmSync()">Sync now</button>
+          <button class="btn-sm" onclick="bAdmSyncOrders()">Refresh order statuses</button>
+          <button class="btn-sm" onclick="bAdmBalance()">Check provider balance</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Sync status</h3>
+        <div id="bAdmSyncStatus" class="muted" style="font-size:13px">Loading…</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+          <button class="btn-sm" onclick="bAdmSync()">Sync now</button>
+          <button class="btn-sm" onclick="bAdmSyncStatus()">Refresh status</button>
+          <button class="btn-sm" onclick="bAdmBulk(true)">Enable all services</button>
+          <button class="btn-sm" onclick="bAdmBulk(false)">Disable all services</button>
+        </div>
+        <div class="tbl-wrap"><table><thead><tr><th>Platform</th><th>Live</th><th>Total</th></tr></thead><tbody id="bAdmPlatforms"></tbody></table></div>
+        <h4 style="margin-top:14px">Recent sync runs</h4>
+        <div class="tbl-wrap"><table><thead><tr><th>When</th><th>By</th><th>Provider</th><th>Stored</th><th>Took</th><th>Result</th></tr></thead><tbody id="bAdmSyncHistory"></tbody></table></div>
+      </div>
+
+      <div class="card">
+        <h3>Audit log</h3>
+        <p class="muted" style="font-size:13px">Every enable/disable toggle and every profit-table edit, with who did it and when.</p>
+        <div style="margin-bottom:8px"><button class="btn-sm" onclick="bAdmAudit()">Refresh</button></div>
+        <div class="tbl-wrap"><table><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Details</th></tr></thead><tbody id="bAdmAudit"></tbody></table></div>
+      </div>
+
+      <div class="card">
+        <h3>Services</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <input id="bAdmSearch" placeholder="Search services…" oninput="bAdmLoadServices()" style="flex:1;min-width:180px"/>
+        </div>
+        <div class="tbl-wrap"><table><thead><tr><th>Service</th><th>Platform</th><th>Min–Max</th><th>Price /1000</th><th>Delivery time</th><th>Description</th><th>Live</th><th></th></tr></thead><tbody id="bAdmServices"></tbody></table></div>
+      </div>
+
+
+      <div class="card">
+        <h3>Boost orders</h3>
+        <div id="bAdmTotals" class="muted" style="font-size:13px;margin-bottom:8px"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <select id="bAdmBucket" onchange="bAdmLoadOrders()">
+            <option value="all">All</option><option value="pending">Pending</option>
+            <option value="delivered">Delivered</option><option value="failed">Failed</option>
+          </select>
+          <input id="bAdmOrderQ" placeholder="Search link / service / order ref" oninput="bAdmLoadOrders()" style="flex:1;min-width:180px"/>
+        </div>
+        <div class="tbl-wrap"><table><thead><tr><th>When</th><th>Customer</th><th>Service</th><th>Qty</th><th>Price</th><th>Profit</th><th>Status</th></tr></thead><tbody id="bAdmOrders"></tbody></table></div>
+      </div>
+    </div>
+
+    <div id="tab-tempemail" class="tab-panel">
+      <div class="card">
+        <h3>Temp Email (SMS-COOL)</h3>
+        <p class="muted" style="font-size:13px">Customers buy a temporary email at /temp-email. Turn it on, paste your SMS-COOL key, set your profit.</p>
+        <div id="teStatus" style="margin:10px 0;font-size:13px"></div>
+        <label style="display:flex;align-items:center;gap:10px;margin:10px 0"><input type="checkbox" id="teEnabled"/> <b>Temp Email is live</b></label>
+        <div class="form-row"><label>SMS-COOL API key <span class="muted">(or set SMS_COOL_API_KEY on Render)</span></label><input id="teKey" placeholder="Paste key to save or replace"/></div>
+        <div class="form-row"><label>Profit added per email (₦)</label><input id="teMarkN" type="number" min="0" step="1"/></div>
+        <div class="form-row"><label>Extra profit (% of cost)</label><input id="teMarkP" type="number" min="0" step="1"/></div>
+        <div class="form-row"><label>Mail domains customers can pick <span class="muted">(one per line)</span></label><textarea id="teDom" rows="4" style="width:100%"></textarea></div>
+        <div class="form-row"><label>Website suggestions <span class="muted">(one per line)</span></label><textarea id="teSites" rows="4" style="width:100%"></textarea></div>
+        <div class="form-row"><label>Fixed selling prices <span class="muted">(one per line: service name = price in ₦)</span></label><textarea id="teOv" rows="4" style="width:100%" placeholder="Telegram = 600"></textarea></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+          <button class="btn" onclick="teSave()">Save settings</button>
+          <button class="btn-sm" onclick="teBalance()">Check provider balance</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Email orders</h3>
+        <div style="margin-bottom:8px"><button class="btn-sm" onclick="teOrders()">Refresh</button></div>
+        <div class="tbl-wrap"><table><thead><tr><th>When</th><th>Customer</th><th>Email</th><th>Service</th><th>Price</th><th>Status</th><th></th></tr></thead><tbody id="teRows"></tbody></table></div>
+      </div>
+    </div>
     <div id="tab-virtualaccounts" class="tab-panel">
       <div class="sec" style="border-left:3px solid #3b82f6">
  <div class="sec-title"><svg class="icon i-book-open" aria-hidden="true"><use href="#i-book-open"/></svg> Virtual Account Setup Tutorial</div>
@@ -1139,6 +1249,10 @@ const ADMIN_NAV = [
     { tab:'addlogs', icon:'i-package', label:'Marketplace stock (add logs to sell)', owner:true, run:'alLoad',
       keywords:'add log logs category stock email password link account details product logo sell' },
   ]},
+  { group:'Boosting & Email', owner:true, items:[
+    { tab:'boost',     icon:'i-zap',     label:'Boosting (Really Simple Social)', owner:true, keywords:'boost smm social followers likes provider sync profit api key' },
+    { tab:'tempemail', icon:'i-package', label:'Temp Email (SMS-COOL)', owner:true, keywords:'temp email temporary mail sms cool code verification' },
+  ]},
   { group:'Users & wallet', owner:true, items:[
     { tab:'users',        icon:'i-users',       label:'All users',    owner:true },
     { tab:'credit',       icon:'i-credit-card', label:'Add funds',    owner:true },
@@ -1244,8 +1358,197 @@ function switchTab(name,el) {
   if(name==='finance')      { finLoadSettings(); finSearch(); finLoadWebhooks(); }
   if(name==='virtualaccounts') { loadVASettings(); loadVAAuto(); loadVAList(); loadVADeposits(); }
   if(name==='sitelinks')    loadSiteLinksAdmin();
+  if(name==='boost')        { [bAdmLoad,bAdmSyncStatus,bAdmAudit,bAdmLoadServices,bAdmLoadOrders].forEach(fn=>{ try{ fn(); }catch(err){ console.error(err); } }); }
+  if(name==='tempemail')    { try{ teLoad(); teOrders(); }catch(err){ console.error(err); } }
 }
-const ADMIN_BUILD = '2026-10-25-admin-v15';
+// ── SOCIAL BOOSTING (SMM) ───────────────────────────────────────────────────
+let bAdmTiers = [];
+const bMoney = n => '\u20a6' + Number(n||0).toLocaleString('en-NG');
+const bEsc = v => String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function bAdmLoad(){
+  const box = document.getElementById('bAdmStatus'); if(!box) return;
+  try{
+    const d = await aFetch('/api/admin/boost/settings');
+    document.getElementById('bAdmEnabled').checked = !!d.enabled;
+    document.getElementById('bAdmKey').placeholder = d.hasApiKey ? ('Saved key ' + d.apiKeyHint) : 'Paste your provider API key';
+    document.getElementById('bAdmUrl').value = d.apiUrl || '';
+    document.getElementById('bAdmRate').value = d.usdRate || 0;
+    document.getElementById('bAdmCur').value = d.providerCurrency || 'NGN';
+    document.getElementById('bAdmMsg').value = d.disabledMessage || '';
+    bAdmTiers = (d.tiers || []).map(t => ({ upTo: Number(t.upTo)||0, profit: Number(t.profit)||0 }));
+    bAdmRenderTiers();
+    box.innerHTML = (d.enabled && d.hasApiKey ? '\u2705 Boosting is live' : '\u26a0\ufe0f Boosting is OFF')
+      + ' \u00b7 ' + d.services.live + ' of ' + d.services.total + ' services visible'
+      + ' \u00b7 panel currency ' + bEsc(d.providerCurrency || 'NGN')
+      + (String(d.providerCurrency||'NGN').toUpperCase() === 'NGN' ? '' : ' \u00b7 1 ' + bEsc(d.providerCurrency) + ' = ' + bMoney(d.effectiveUsdRate))
+      + (d.lastSyncAt ? ' \u00b7 catalogue synced ' + new Date(d.lastSyncAt).toLocaleString() : ' \u00b7 catalogue never synced')
+      + (d.lastError ? '<div style="color:#ef4444;margin-top:6px">Last error: ' + bEsc(d.lastError) + '</div>' : '');
+  }catch(e){ box.textContent = e.message; }
+}
+function bAdmRenderTiers(){
+  const body = document.getElementById('bAdmTiers'); if(!body) return;
+  body.innerHTML = bAdmTiers.map((t,i)=>
+    '<tr><td><input type="number" min="0" value="'+t.upTo+'" onchange="bAdmTiers['+i+'].upTo=Number(this.value)||0"></td>'
+    + '<td><input type="number" min="0" value="'+t.profit+'" onchange="bAdmTiers['+i+'].profit=Number(this.value)||0"></td>'
+    + '<td><button type="button" class="btn-sm" onclick="bAdmRemoveTier('+i+')">Remove</button></td></tr>').join('')
+    || '<tr><td colspan="3" class="muted">No tiers yet — add one.</td></tr>';
+}
+function bAdmAddTier(){ bAdmTiers.push({ upTo: 0, profit: 0 }); bAdmRenderTiers(); }
+function bAdmRemoveTier(i){ bAdmTiers.splice(i,1); bAdmRenderTiers(); }
+function bAdmResetTiers(){
+  bAdmTiers = [
+    { upTo: 500, profit: 350 }, { upTo: 1000, profit: 450 }, { upTo: 5000, profit: 700 },
+    { upTo: 10000, profit: 1200 }, { upTo: 20000, profit: 2000 }, { upTo: 0, profit: 2000 },
+  ];
+  bAdmRenderTiers();
+}
+async function bAdmSave(){
+  try{
+    await aFetch('/api/admin/boost/settings','PUT',{
+      enabled: document.getElementById('bAdmEnabled').checked,
+      apiKey: document.getElementById('bAdmKey').value.trim(),
+      apiUrl: document.getElementById('bAdmUrl').value.trim(),
+      usdRate: Number(document.getElementById('bAdmRate').value)||0,
+      providerCurrency: document.getElementById('bAdmCur').value.trim(),
+      disabledMessage: document.getElementById('bAdmMsg').value,
+      tiers: bAdmTiers,
+    });
+    document.getElementById('bAdmKey').value='';
+    alert('Boosting settings saved'); bAdmLoad();
+  }catch(e){ alert(e.message); }
+}
+async function bAdmSync(){
+  try{ const r = await aFetch('/api/admin/boost/sync','POST',{});
+    alert('Catalogue synced: '+r.total+' services from the provider ('+r.created+' new, '+r.updated+' updated'+(r.skipped?', '+r.skipped+' skipped':'')+'). '+(r.stored||0)+' now stored.');
+    bAdmLoad(); bAdmSyncStatus(); bAdmAudit(); bAdmLoadServices();
+  }catch(e){ alert(e.message); }
+}
+const bFmt = d => d ? new Date(d).toLocaleString() : '—';
+async function bAdmSyncStatus(){
+  const box=document.getElementById('bAdmSyncStatus'); if(!box) return;
+  try{
+    const d = await aFetch('/api/admin/boost/sync-status');
+    box.innerHTML =
+      '<b>'+(d.enabled?'Boosting is LIVE':'Boosting is OFF')+'</b><br/>'+
+      'Last successful sync: '+bFmt(d.lastSyncAt)+' ('+(d.lastSyncBy||'auto')+')<br/>'+
+      'Services imported: <b>'+(d.storedCount||0)+'</b> stored of '+(d.providerCount||0)+' returned by the provider<br/>'+
+      'Live: '+d.services.live+' · Disabled: '+d.services.disabled+'<br/>'+
+      'Auto-sync every '+(d.autoSyncHours||0)+'h · next due '+bFmt(d.nextSyncAt)+(d.running?' · <b>sync running…</b>':'')+
+      (d.lastError?'<br/><span style="color:#dc2626">Last error: '+d.lastError+' ('+bFmt(d.lastErrorAt)+')</span>':'');
+    document.getElementById('bAdmPlatforms').innerHTML =
+      (d.platforms||[]).map(p=>'<tr><td>'+p.platform+'</td><td>'+p.live+'</td><td>'+p.total+'</td></tr>').join('')
+      || '<tr><td colspan="3" class="muted">No services yet — click Sync now.</td></tr>';
+    document.getElementById('bAdmSyncHistory').innerHTML =
+      (d.history||[]).map(h=>'<tr><td>'+bFmt(h.at)+'</td><td>'+(h.by||'')+'</td><td>'+(h.provider||0)+'</td><td>'+(h.stored||0)+'</td><td>'+Math.round((h.ms||0)/100)/10+'s</td><td>'+(h.ok?'OK':'<span style="color:#dc2626">'+(h.error||'failed')+'</span>')+'</td></tr>').join('')
+      || '<tr><td colspan="6" class="muted">No sync runs recorded yet.</td></tr>';
+  }catch(e){ box.textContent = e.message; }
+}
+async function bAdmAudit(){
+  const tb=document.getElementById('bAdmAudit'); if(!tb) return;
+  try{
+    const d = await aFetch('/api/admin/boost/audit?limit=100');
+    tb.innerHTML = (d.entries||[]).map(a=>'<tr><td>'+bFmt(a.createdAt)+'</td><td>'+(a.actor||'')+'</td><td>'+(a.action||'')+'</td><td>'+(a.summary||'')+'</td></tr>').join('')
+      || '<tr><td colspan="4" class="muted">No changes recorded yet.</td></tr>';
+  }catch(e){ tb.innerHTML='<tr><td colspan="4" class="muted">'+e.message+'</td></tr>'; }
+}
+async function bAdmBulk(on){
+  if(!confirm((on?'Enable':'Disable')+' every boosting service?')) return;
+  try{ const r = await aFetch('/api/admin/boost/services/bulk','POST',{enabled:on,platform:'all'});
+    alert(r.changed+' service(s) updated.'); bAdmSyncStatus(); bAdmAudit(); bAdmLoadServices();
+  }catch(e){ alert(e.message); }
+}
+async function bAdmSyncOrders(){
+  try{ const r = await aFetch('/api/admin/boost/sync-orders','POST',{}); alert('Checked '+r.checked+' open orders'); bAdmLoadOrders(); }
+  catch(e){ alert(e.message); }
+}
+async function bAdmBalance(){
+  try{ const r = await aFetch('/api/admin/boost/balance'); alert('Provider balance: '+r.balance+' '+(r.currency||'')); }
+  catch(e){ alert(e.message); }
+}
+async function bAdmLoadServices(){
+  const body = document.getElementById('bAdmServices'); if(!body) return;
+  try{
+    const q = encodeURIComponent(document.getElementById('bAdmSearch').value.trim());
+    const d = await aFetch('/api/admin/boost/services?q='+q);
+    body.innerHTML = d.services.map(sv =>
+      '<tr><td>'+bEsc(sv.name)+'<div class="muted" style="font-size:11px">#'+bEsc(sv.id)+'</div></td>'
+      + '<td>'+bEsc(sv.platform)+'</td><td>'+sv.min.toLocaleString()+'\u2013'+sv.max.toLocaleString()+'</td>'
+      + '<td>'+bMoney(sv.price1000)+'</td>'
+      + '<td><input value="'+bEsc(sv.deliveryTime)+'" id="bsvT_'+bEsc(sv.id)+'" placeholder="e.g. 0\u20136 hours"></td>'
+      + '<td><input value="'+bEsc(sv.description)+'" id="bsvD_'+bEsc(sv.id)+'" placeholder="Short description"></td>'
+      + '<td><input type="checkbox" id="bsvE_'+bEsc(sv.id)+'" '+(sv.enabled?'checked':'')+'></td>'
+      + '<td><button class="btn-sm" onclick="bAdmSaveService(\''+bEsc(sv.id)+'\')">Save</button></td></tr>').join('')
+      || '<tr><td colspan="8" class="muted">No services yet \u2014 click "Sync service catalogue" above.</td></tr>';
+  }catch(e){ body.innerHTML = '<tr><td colspan="8">'+bEsc(e.message)+'</td></tr>'; }
+}
+async function bAdmSaveService(id){
+  try{
+    await aFetch('/api/admin/boost/services/'+encodeURIComponent(id),'PUT',{
+      enabled: document.getElementById('bsvE_'+id).checked,
+      deliveryTime: document.getElementById('bsvT_'+id).value,
+      description: document.getElementById('bsvD_'+id).value,
+    });
+    bAdmLoadServices();
+  }catch(e){ alert(e.message); }
+}
+async function bAdmLoadOrders(){
+  const body = document.getElementById('bAdmOrders'); if(!body) return;
+  try{
+    const bucket = document.getElementById('bAdmBucket').value;
+    const q = encodeURIComponent(document.getElementById('bAdmOrderQ').value.trim());
+    const d = await aFetch('/api/admin/boost/orders?bucket='+bucket+'&q='+q);
+    document.getElementById('bAdmTotals').textContent =
+      d.totals.count + ' orders \u00b7 revenue ' + bMoney(d.totals.revenue) + ' \u00b7 profit ' + bMoney(d.totals.profit);
+    body.innerHTML = d.orders.map(o =>
+      '<tr><td>'+new Date(o.createdAt).toLocaleString()+'</td>'
+      + '<td>'+bEsc(o.customer ? (o.customer.name || o.customer.email) : '\u2014')+'</td>'
+      + '<td>'+bEsc(o.service)+'<div class="muted" style="font-size:11px">'+bEsc(o.link)+'</div></td>'
+      + '<td>'+Number(o.quantity).toLocaleString()+'</td><td>'+bMoney(o.price)+'</td><td>'+bMoney(o.profitNgn)+'</td>'
+      + '<td>'+bEsc(o.status)+(o.refunded?' (refunded)':'')
+      + '<div class="muted" style="font-size:11px">Provider #'+bEsc(o.providerOrderId||'\u2014')+' \u00b7 '+bEsc(o.providerStatus||'no reply yet')
+      + (o.providerCharge!=null?' \u00b7 charged you '+bEsc(String(o.providerCharge))+' '+bEsc(o.providerCurrency||''):' \u00b7 charge unknown')+'</div>'
+      + (o.note?'<div class="muted" style="font-size:11px">'+bEsc(o.note)+'</div>':'')+'</td></tr>').join('')
+      || '<tr><td colspan="7" class="muted">No boost orders yet.</td></tr>';
+  }catch(e){ body.innerHTML = '<tr><td colspan="7">'+bEsc(e.message)+'</td></tr>'; }
+}
+// ── TEMP EMAIL (SMS-COOL) ───────────────────────────────────────────────────
+async function teLoad(){
+  const box=document.getElementById('teStatus'); if(!box) return;
+  try{
+    const d=await aFetch('/api/admin/temp-email/status');
+    document.getElementById('teEnabled').checked=!!d.emailEnabled;
+    document.getElementById('teMarkN').value=d.emailMarkupNgn||0;
+    document.getElementById('teMarkP').value=d.emailMarkupPercent||0;
+    document.getElementById('teDom').value=(d.emailDomains1||[]).join('\n');
+    document.getElementById('teSites').value=(d.emailSites||[]).join('\n');
+    document.getElementById('teOv').value=(d.overrides||[]).map(o=>o.name+' = '+o.price).join('\n');
+    document.getElementById('teKey').value='';
+    box.innerHTML=(d.configured?'✅ API key saved':'⚠️ No API key yet')+' · '+(d.emailEnabled?'Customers can buy':'Switched OFF');
+  }catch(e){ box.textContent=e.message; }
+}
+async function teSave(){
+  const lines=id=>document.getElementById(id).value.split('\n').map(x=>x.trim()).filter(Boolean);
+  const overrides=[];
+  for(const l of lines('teOv')){ const i=l.lastIndexOf('='); if(i<1) return alert('Fixed price line must look like: Telegram = 600'); overrides.push({name:l.slice(0,i).trim(),price:Number(l.slice(i+1))}); }
+  try{
+    await aFetch('/api/admin/temp-email/config','PUT',{emailEnabled:document.getElementById('teEnabled').checked,apiKey:document.getElementById('teKey').value.trim(),
+      emailMarkupNgn:document.getElementById('teMarkN').value,emailMarkupPercent:document.getElementById('teMarkP').value,
+      emailDomains1:lines('teDom'),emailSites:lines('teSites'),overrides});
+    alert('Temp Email settings saved'); teLoad();
+  }catch(e){ alert(e.message); }
+}
+async function teBalance(){ try{ const r=await aFetch('/api/admin/temp-email/balance'); alert('Provider balance: ₦'+Number(r.balance||0).toLocaleString('en-NG')+' ($'+r.balanceUsd+')'); }catch(e){ alert(e.message); } }
+async function teOrders(){
+  const tb=document.getElementById('teRows'); if(!tb) return;
+  try{
+    const rows=await aFetch('/api/admin/temp-email/orders');
+    tb.innerHTML=rows.map(o=>'<tr><td>'+bFmt(o.createdAt)+'</td><td>'+bEsc(o.user)+'</td><td>'+bEsc(o.email)+'</td><td>'+bEsc(o.service)+'</td><td>'+bMoney(o.price)+'</td><td>'+bEsc(o.status)+(o.refunded?' (refunded)':'')+(o.lastError?'<div class="muted" style="font-size:11px">'+bEsc(o.lastError)+'</div>':'')+'</td>'
+      +'<td>'+(!o.refunded&&!['received','cancelled','refunded'].includes(o.status)?'<button class="btn-sm" onclick="teRefund(\''+bEsc(o.id)+'\')">Refund</button>':'')+'</td></tr>').join('')||'<tr><td colspan="7" class="muted">No email orders yet.</td></tr>';
+  }catch(e){ tb.innerHTML='<tr><td colspan="7">'+bEsc(e.message)+'</td></tr>'; }
+}
+async function teRefund(id){ if(!confirm('Refund this order to the customer wallet?')) return; try{ await aFetch('/api/admin/temp-email/orders/'+id+'/refund','POST',{}); alert('Refunded'); teOrders(); }catch(e){ alert(e.message); } }
+
+const ADMIN_BUILD = '2026-11-30-admin-v16';
 // ── DEPOSITS & WEBHOOKS (finance desk) ───────────────────────────────────────
 function finEsc(v){ return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function finNgn(n){ return '₦'+Number(n||0).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}); }
