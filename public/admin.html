@@ -608,6 +608,64 @@ tr:hover td{background:rgba(255,255,255,.035)}
       </div>
     </div>
 
+<div id="tab-format" class="tab-panel">
+      <div class="sec">
+        <div class="sec-title"><svg class="icon i-package" aria-hidden="true"><use href="#i-package"/></svg> <span id="fmtFormTitle">Add a Format product</span></div>
+        <div class="info-box">Format products are digital items sold from the customer wallet. Each buyer keeps their own copy of the delivery details, so hiding or deleting a product never removes what a customer already bought. Leave the password box empty when editing to keep the saved password.</div>
+        <form id="fmtForm" onsubmit="fmtSubmit(event); return false;" novalidate>
+          <input type="hidden" id="fmtId" value=""/>
+          <div class="form-row">
+            <div><label for="fmtName">Product name</label><input type="text" id="fmtName" maxlength="120" autocomplete="off"/></div>
+            <div><label for="fmtCategory">Category</label><input type="text" id="fmtCategory" maxlength="60" list="fmtCatList" autocomplete="off"/><datalist id="fmtCatList"></datalist></div>
+          </div>
+          <div class="form-row">
+            <div><label for="fmtDesc">Product description</label><textarea id="fmtDesc" rows="3" maxlength="2000"></textarea></div>
+          </div>
+          <div class="form-row">
+            <div><label for="fmtLogo">Product logo / image <span class="muted" id="fmtLogoHint">(JPG, PNG, WEBP or GIF, max 5 MB)</span></label><input type="file" id="fmtLogo" accept="image/jpeg,image/png,image/webp,image/gif"/></div>
+            <div><label for="fmtPrice">Product price (₦)</label><input type="number" id="fmtPrice" min="1" step="1"/></div>
+          </div>
+          <div class="form-row">
+            <div><label for="fmtVideoFile">Tutorial video upload <span class="muted">(optional, MP4, MOV or WEBM, max 100 MB)</span></label><input type="file" id="fmtVideoFile" accept="video/mp4,video/quicktime,video/webm"/></div>
+            <div><label for="fmtVideoUrl">…or tutorial video link <span class="muted">(YouTube, Vimeo or https video)</span></label><input type="url" id="fmtVideoUrl" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off"/></div>
+          </div>
+          <div class="form-row">
+            <div><label for="fmtDelivery">Delivery type</label>
+              <select id="fmtDelivery" onchange="fmtDeliveryChanged()">
+                <option value="email_password">Email and password</option>
+                <option value="link">Delivery link</option>
+                <option value="tutorial_video">Tutorial video</option>
+              </select></div>
+            <div><label for="fmtStockType">Stock type</label>
+              <select id="fmtStockType" onchange="fmtStockChanged()">
+                <option value="limited">Limited stock</option>
+                <option value="unlimited">Unlimited stock</option>
+              </select></div>
+          </div>
+          <div class="form-row" id="fmtCredRow">
+            <div><label for="fmtEmail">Email</label><input type="email" id="fmtEmail" maxlength="254" autocomplete="off"/></div>
+            <div><label for="fmtPassword">Password <span class="muted" id="fmtPwHint"></span></label><input type="password" id="fmtPassword" maxlength="500" autocomplete="new-password"/></div>
+          </div>
+          <div class="form-row">
+            <div id="fmtLinkRow"><label for="fmtLink">Delivery link (https)</label><input type="url" id="fmtLink" placeholder="https://…" autocomplete="off"/></div>
+            <div id="fmtStockWrap"><label for="fmtStock">Stock quantity (limited stock)</label><input type="number" id="fmtStock" min="1" step="1"/></div>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:14px;margin-top:14px"><input type="checkbox" id="fmtHidden" style="width:auto"/> Hidden from customers</label>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+            <button class="btn-gold" type="submit" id="fmtSave" style="width:auto">Create product</button>
+            <button class="btn-sm" type="button" id="fmtCancel" onclick="fmtReset()" style="display:none">Cancel edit</button>
+          </div>
+          <div id="fmtMsg" style="margin-top:10px;font-size:13px"></div>
+        </form>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title"><svg class="icon i-package" aria-hidden="true"><use href="#i-package"/></svg> Format products</div>
+        <button class="btn-sm" type="button" onclick="fmtLoad()">Refresh</button>
+        <div class="tbl-wrap" id="fmtTable" style="margin-top:12px"></div>
+      </div>
+    </div>
+
 <div id="tab-welcomepopup" class="tab-panel">
       <div class="sec">
         <div class="sec-title"><svg class="icon i-zap" aria-hidden="true"><use href="#i-zap"/></svg> Welcome Popup Settings</div>
@@ -1304,6 +1362,8 @@ const ADMIN_NAV = [
       keywords:'add log logs category stock email password link account details product logo sell' },
     { tab:'rakib', icon:'i-plug', label:'API Marketplace (Rakib)', owner:true,
       keywords:'rakib api marketplace supplier provider reseller keys orders refund balance markup maintenance on off products' },
+    { tab:'format', icon:'i-package', label:'Format products', owner:true,
+      keywords:'format digital product email password link tutorial video stock limited unlimited sell logo price hide delete' },
   ]},
   { group:'Boosting & Email', owner:true, items:[
     { tab:'boost',     icon:'i-zap',     label:'Boosting (Really Simple Social)', owner:true, keywords:'boost smm social followers likes provider sync profit api key' },
@@ -1417,6 +1477,7 @@ function switchTab(name,el) {
   if(name==='boost')        { [bAdmLoad,bAdmSyncStatus,bAdmAudit,bAdmLoadServices,bAdmLoadOrders].forEach(fn=>{ try{ fn(); }catch(err){ console.error(err); } }); }
   if(name==='tempemail')    { try{ teLoad(); teOrders(); }catch(err){ console.error(err); } }
   if(name==='rakib')        { try{ rkLoadAll(); }catch(err){ console.error(err); } }
+  if(name==='format')       { fmtLoad(); }
 }
 // ── API MARKETPLACE (RAKIB) ─────────────────────────────────────────────────
 // Supplier products resold to customers. Server data is always written with
@@ -2695,6 +2756,164 @@ async function loadAllUsersFor(tbodyId) {
 }
 // ── UTILS ────────────────────────────────────────────────────────
 function fmt(n){ return Number(n||0).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+// ── FORMAT PRODUCTS ─────────────────────────────────────────────────────────
+// Digital products sold from the customer wallet. The saved password is write-only here
+// (never sent back); the server only tells us whether one is saved.
+let fmtList = [];
+const fmtMoney = n => '₦' + Number(n || 0).toLocaleString('en-NG');
+const fmtDeliveryLabel = { email_password: 'Email & password', link: 'Delivery link', tutorial_video: 'Tutorial video' };
+function fmtDeliveryChanged() {
+  const t = document.getElementById('fmtDelivery').value;
+  document.getElementById('fmtCredRow').style.display = t === 'email_password' ? '' : 'none';
+  document.getElementById('fmtLinkRow').style.display = t === 'link' ? '' : 'none';
+}
+function fmtStockChanged() {
+  const limited = document.getElementById('fmtStockType').value === 'limited';
+  document.getElementById('fmtStockWrap').style.display = limited ? '' : 'none';
+}
+function fmtSetMsg(text, bad) {
+  const el = document.getElementById('fmtMsg');
+  el.textContent = text || '';
+  el.style.color = bad ? 'var(--red)' : 'var(--green)';
+}
+function fmtReset() {
+  document.getElementById('fmtForm').reset();
+  document.getElementById('fmtId').value = '';
+  document.getElementById('fmtFormTitle').textContent = 'Add a Format product';
+  document.getElementById('fmtSave').textContent = 'Create product';
+  document.getElementById('fmtSave').disabled = false;
+  document.getElementById('fmtCancel').style.display = 'none';
+  document.getElementById('fmtPwHint').textContent = '';
+  document.getElementById('fmtLogoHint').textContent = '(JPG, PNG, WEBP or GIF, max 5 MB)';
+  fmtSetMsg('');
+  fmtDeliveryChanged(); fmtStockChanged();
+}
+function fmtEdit(id) {
+  const p = fmtList.find(x => x.id === id); if (!p) return;
+  fmtReset();
+  document.getElementById('fmtId').value = p.id;
+  document.getElementById('fmtFormTitle').textContent = 'Edit Format product: ' + p.name;
+  document.getElementById('fmtSave').textContent = 'Save changes';
+  document.getElementById('fmtCancel').style.display = '';
+  document.getElementById('fmtName').value = p.name || '';
+  document.getElementById('fmtCategory').value = p.category || '';
+  document.getElementById('fmtDesc').value = p.description || '';
+  document.getElementById('fmtPrice').value = p.priceNgn || '';
+  document.getElementById('fmtVideoUrl').value = p.tutorialVideoUrl || '';
+  document.getElementById('fmtDelivery').value = p.deliveryType || 'email_password';
+  document.getElementById('fmtEmail').value = p.email || '';
+  document.getElementById('fmtPwHint').textContent = p.hasPassword ? '(saved, leave blank to keep)' : '(none saved)';
+  document.getElementById('fmtLink').value = p.deliveryLink || '';
+  document.getElementById('fmtStockType').value = p.stockType || 'limited';
+  document.getElementById('fmtStock').value = p.stockType === 'limited' ? (p.stock || '') : '';
+  document.getElementById('fmtHidden').checked = !!p.hidden;
+  document.getElementById('fmtLogoHint').textContent = '(leave empty to keep the current logo)';
+  fmtDeliveryChanged(); fmtStockChanged();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+async function fmtSubmit(ev) {
+  ev.preventDefault();
+  const id = document.getElementById('fmtId').value;
+  const v = (k) => document.getElementById(k).value.trim();
+  const delivery = document.getElementById('fmtDelivery').value;
+  const stockType = document.getElementById('fmtStockType').value;
+  const logo = document.getElementById('fmtLogo').files[0];
+  const video = document.getElementById('fmtVideoFile').files[0];
+
+  // Quick checks so the admin sees the problem before the upload starts. The server checks again.
+  if (!id && !logo) return fmtSetMsg('Choose a logo or image for the product.', true);
+  if (logo && logo.size > 5 * 1024 * 1024) return fmtSetMsg('Logo must be 5 MB or smaller.', true);
+  if (video && video.size > 100 * 1024 * 1024) return fmtSetMsg('Tutorial video must be 100 MB or smaller.', true);
+  if (delivery === 'email_password' && (!v('fmtEmail') || (!v('fmtPassword') && !id))) return fmtSetMsg('Email and password are required for Email and Password delivery.', true);
+  if (delivery === 'link' && !v('fmtLink')) return fmtSetMsg('Enter the delivery link.', true);
+
+  const fd = new FormData();
+  fd.append('name', v('fmtName'));
+  fd.append('category', v('fmtCategory'));
+  fd.append('description', v('fmtDesc'));
+  fd.append('priceNgn', v('fmtPrice'));
+  fd.append('deliveryType', delivery);
+  fd.append('email', v('fmtEmail'));
+  fd.append('password', document.getElementById('fmtPassword').value);   // empty = keep the saved one
+  fd.append('deliveryLink', v('fmtLink'));
+  fd.append('tutorialVideoUrl', v('fmtVideoUrl'));
+  fd.append('stockType', stockType);
+  fd.append('stock', stockType === 'limited' ? v('fmtStock') : '');
+  fd.append('hidden', document.getElementById('fmtHidden').checked ? 'true' : 'false');
+  if (logo) fd.append('logo', logo);
+  if (video) fd.append('video', video);
+
+  const btn = document.getElementById('fmtSave');
+  const bar = progressBarFor(document.getElementById('fmtMsg'));
+  btn.disabled = true;
+  fmtSetMsg(id ? 'Saving changes…' : 'Creating product…');
+  bar.show();
+  try {
+    await aFetchUpload(id ? '/api/admin/format/products/' + encodeURIComponent(id) : '/api/admin/format/products',
+      id ? 'PUT' : 'POST', fd, pct => bar.set(pct));
+    bar.hide();
+    const wasEdit = !!id;
+    fmtReset();
+    fmtSetMsg(wasEdit ? 'Product updated.' : 'Product created.');
+    fmtLoad();
+  } catch (e) {
+    bar.hide();
+    fmtSetMsg(e.message || 'Could not save the product.', true);
+  } finally {
+    btn.disabled = false;
+  }
+  return false;
+}
+async function fmtLoad() {
+  const el = document.getElementById('fmtTable'); if (!el) return;
+  el.style.color = ''; el.textContent = 'Loading…';
+  try {
+    fmtList = await aFetch('/api/admin/format/products');
+    const cats = [...new Set(fmtList.map(p => p.category).filter(Boolean))];
+    document.getElementById('fmtCatList').innerHTML = cats.map(c => '<option value="' + esc(c) + '"></option>').join('');
+    fmtRender();
+  } catch (e) { el.textContent = e.message; el.style.color = 'var(--red)'; }
+}
+function fmtRender() {
+  const el = document.getElementById('fmtTable'); if (!el) return;
+  if (!fmtList.length) { el.innerHTML = '<div class="no-items">No Format products yet. Create one above.</div>'; return; }
+  el.innerHTML = '<table><thead><tr><th>Product</th><th>Price</th><th>Delivery</th><th>Stock</th><th>Purchases</th><th>Status</th><th></th></tr></thead><tbody>' +
+    fmtList.map(p => {
+      const stockTxt = p.stockType === 'unlimited' ? 'Unlimited' : (p.remaining + ' left');
+      const status = p.hidden ? '<span class="badge b-gold">Hidden</span>'
+        : (!p.inStock ? '<span class="badge b-red">Sold out</span>' : '<span class="badge b-green">Live</span>');
+      return '<tr>' +
+        '<td class="wrap-cell"><div style="display:flex;gap:10px;align-items:center">' +
+          (p.logoUrl ? '<img src="' + esc(p.logoUrl) + '" alt="" style="width:40px;height:40px;object-fit:contain;border-radius:8px;flex:none"/>' : '') +
+          '<div><b>' + esc(p.name) + '</b><br><span class="muted">' + esc(p.category) + '</span></div></div></td>' +
+        '<td>' + fmtMoney(p.priceNgn) + '</td>' +
+        '<td>' + esc(fmtDeliveryLabel[p.deliveryType] || p.deliveryType) + (p.tutorialVideoUrl && p.deliveryType !== 'tutorial_video' ? '<br><span class="muted">+ tutorial</span>' : '') + '</td>' +
+        '<td>' + esc(stockTxt) + '</td>' +
+        '<td>' + Number(p.purchaseCount) + '</td>' +
+        '<td>' + status + '</td>' +
+        '<td style="white-space:nowrap">' +
+          '<button class="btn-sm" type="button" onclick="fmtEdit(\'' + p.id + '\')">Edit</button> ' +
+          '<button class="btn-sm" type="button" onclick="fmtToggleHide(\'' + p.id + '\')">' + (p.hidden ? 'Unhide' : 'Hide') + '</button> ' +
+          '<button class="btn-sm" type="button" style="color:var(--red)" onclick="fmtDelete(\'' + p.id + '\')">Delete</button>' +
+        '</td></tr>';
+    }).join('') + '</tbody></table>';
+}
+async function fmtToggleHide(id) {
+  const p = fmtList.find(x => x.id === id); if (!p) return;
+  try {
+    await aFetch('/api/admin/format/products/' + encodeURIComponent(id) + '/hide', 'PATCH', { hidden: !p.hidden });
+    fmtLoad();
+  } catch (e) { alert(e.message); }
+}
+async function fmtDelete(id) {
+  const p = fmtList.find(x => x.id === id); if (!p) return;
+  if (!confirm('Delete "' + p.name + '"? It will leave the storefront. Customers who already bought it keep access to their details.')) return;
+  try {
+    await aFetch('/api/admin/format/products/' + encodeURIComponent(id), 'DELETE');
+    if (document.getElementById('fmtId').value === id) fmtReset();
+    fmtLoad();
+  } catch (e) { alert(e.message); }
+}
 function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function gv(id){ return (document.getElementById(id)?.value||'').trim(); }
 function setFb(el,msg,type){ if(!el)return; el.textContent=msg; el.className='fb '+type; }
